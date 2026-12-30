@@ -2,13 +2,15 @@
 
 Play backgammon against Microsoft BitNet b1.58 2B4T on your Windows CPU. The game, opponent and table talk run locally. No account, cloud API, GPU or separate Python installation is required.
 
+**New in v1.0.1** — The optional **Donate** button beside the title opens Bluevine in a new tab only when clicked. Existing players can reuse their weights and profiles. This build is unsigned and Windows may block it under Smart App Control.
+
 ## Download for Windows
 
-[**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon/releases/download/v1.0.0/BitNet-Backgammon.exe) · 15 MB
+[**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon/releases/download/v1.0.1/BitNet-Backgammon.exe) · 15 MB
 
-[**Download weights.dat**](https://github.com/lab0x2a/BitNet-Backgammon/releases/download/v1.0.0/weights.dat) · 1.19 GB
+[**Download weights.dat**](https://github.com/lab0x2a/BitNet-Backgammon/releases/download/v1.0.1/weights.dat) · 1.19 GB
 
-[Version 1.0.0 release notes and license](https://github.com/lab0x2a/BitNet-Backgammon/releases/tag/v1.0.0)
+[Version 1.0.1 release notes and license](https://github.com/lab0x2a/BitNet-Backgammon/releases/tag/v1.0.1)
 
 **Requirements** — Windows 11 x64, an Intel or AMD CPU with AVX2, FMA, F16C and BMI2, at least 2 GB of free disk space and several GB of available RAM. The desktop table uses Microsoft Edge in app mode. You can also use a modern default browser.
 
@@ -33,7 +35,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\BitNet-Backgammon.exe, .\weights.d
 
 | File | SHA-256 |
 | --- | --- |
-| BitNet-Backgammon.exe | `c5b5ef4768419731f9a82e540f01fec2c63fc51383871a7a5c9a183d31df6ae2` |
+| BitNet-Backgammon.exe | `1a3a519a6f5c6dec9c65d430a014dc477fb3337e539a7944c159777fe9f493bc` |
 | weights.dat | `4221b252fdd5fd25e15847adfeb5ee88886506ba50b8a34548374492884c2162` |
 
 </details>
