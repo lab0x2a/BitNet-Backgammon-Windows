@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BitNet Backgammon</title>
+<style>
+*{box-sizing:border-box}body{background:#0d2223;color:#f9efd9;margin:0;font:15px/1.45 "Segoe UI",sans-serif}
+main{max-width:1290px;margin:auto;padding:20px 3vw}header,.row,form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:18px}h1,h2{font:normal 29px Georgia;margin:0}h1 i{color:#eca36f}h2{font-size:22px}
+small,.sub,label{color:#b7cdc5}small{letter-spacing:1.7px;font-size:11px;font-weight:bold}
+button,select,input{font:inherit;background:#213e3d;color:inherit;padding:9px 13px;border:1px solid #43605a;border-radius:7px;min-width:0}
+button,select{cursor:pointer}button:hover,button:focus-visible{border-color:#ffd18c}button:disabled{opacity:.5;cursor:default}
+.primary{background:#f4b174;color:#192624;font-weight:bold;border-color:transparent}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:22px}
+.panel{border:1px solid #33504c;background:#152f2f;border-radius:13px;padding:16px;margin-bottom:14px}
+.between{justify-content:space-between}.tag{color:#f4b174}#board{display:block;width:100%;margin:10px 0;filter:drop-shadow(0 10px 14px #06121455)}
+#board text{font-family:Segoe UI;pointer-events:none}#board g[role]{cursor:pointer}#board g[role]:hover rect.target{fill:#ffde9040}
+#messages{height:clamp(135px,24vh,320px);overflow:auto;overflow-wrap:anywhere;margin:12px 0}
+#messages p{margin:4px 0 12px}#chat input,#slider{flex:1;width:100px}#status{font-weight:600}
+#slider{accent-color:#f4b174;padding:0}#actions{flex-wrap:nowrap}#actions button{white-space:nowrap}
+#review{flex:1}#review button{padding:6px 10px}#hint{margin:6px 0;font-size:14px}
+@media(max-width:640px){#actions{flex-wrap:wrap}#review{flex-basis:100%}}
+dialog{color:inherit;background:#153333;border:1px solid #48635c;border-radius:15px;padding:28px;width:min(390px,94vw)}
+dialog::backdrop{background:#071819cc;backdrop-filter:blur(5px)}
+#login>*{width:100%}#login{gap:14px}#error,#loginError{color:#ffbea1}
+#actions{margin-top:14px}#metrics{line-height:1.9}hr{border:0;border-top:1px solid #34514c;margin:14px 0}
+[hidden]{display:none!important}@media(max-width:900px){.layout{grid-template-columns:1fr}main{padding:12px}h1{font-size:24px}}
+@media(min-width:901px){main{max-width:min(1290px,calc(143vh + 110px))}#board{max-height:max(390px,calc(100vh - 218px))}#messages{height:clamp(90px,calc(100vh - 580px),300px)}}
+#board .target{pointer-events:all}
+</style>
+<main>
+<header><h1><i>BitNet</i> Backgammon</h1><div class="row"><small>● LOCAL CPU</small><button id="replay">Replay</button><button id="profile">Player</button></div></header>
+<div class="layout"><section>
+<div class="row between"><span>● &nbsp; BitNet &nbsp; <span class="sub" id="black"></span></span><small id="counter"></small></div>
+<svg viewBox="0 0 860 600" id="board" aria-label="Backgammon board"></svg>
+<div class="row between"><span>○ &nbsp; <b id="name"></b> &nbsp; <span class="sub" id="white"></span></span><span class="tag" id="status"></span></div>
+<div id="actions" class="row">
+<div id="review" class="row"><label for="slider">History</label><button id="prev" aria-label="Previous turn">←</button><input type="range" id="slider" min="0"><button id="next" aria-label="Next turn">→</button></div>
+<button id="exit" hidden>Back to game</button><button id="undo">Undo</button><button class="primary" id="play">Play turn</button></div>
+<div id="hint" class="sub" aria-live="polite"></div>
+<p id="error" role="alert"></p>
+</section><aside>
+<div class="panel"><small>GAME RECORD</small><h2 id="score"></h2><div id="modes" class="sub"></div><hr>
+<div id="last"></div><div id="metrics" class="sub"></div></div>
+<div class="panel"><div class="row between"><h2>Table talk</h2><label><input type="checkbox" id="banter"> Taunts</label></div>
+<div id="messages" aria-live="polite"></div><form id="chat"><input id="message" placeholder="Ask BitNet…" maxlength="180" required><button>Send</button></form></div>
+<div class="panel"><small id="mode"></small><p class="sub">White moves from 24 to 1. Click a highlighted checker, then its destination. Use History to review earlier turns.</p>
+<button id="forget">Reset experience</button></div>
+</aside></div>
+<dialog id="welcome"><form id="login"><small>LOCAL PLAYER</small><h2>Take a seat</h2>
+<select id="profiles" aria-label="Saved players"></select><input id="player" placeholder="Player name" maxlength="32" required>
+<label><input type="checkbox" id="enabled" checked> Use experience for new games</label>
+<button class="primary">Play or resume</button><div id="loginError"></div></form></dialog>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+let state,busy=false,prefix=[],source=null,frames=null,frame=0
+const fmt=m=>m.map(([a,b])=>(a===25?'bar':a)+'/'+(b||'off')).join(' ')||'Pass'
+async function api(action,extra={}){
+ const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,version:state?.version,...extra})})
+ const v=await r.json();if(v.error)throw Error(v.error);return v
+}
+function lock(v){busy=v;document.querySelectorAll('button,input,select').forEach(el=>el.disabled=v)}
+async function run(action,data={}){
+ if(busy)return
+ lock(true);$('error').textContent=$('loginError').textContent=''
+ $('status').textContent=action==='chat'?'BitNet is replying…':'BitNet is thinking…'
+ if(action==='play'&&state.side===-1)$('play').textContent='Thinking…'
+ try{
+  state=await api(action,data);$('welcome').close();frames=null
+  if(action!=='chat'&&action!=='forget'){prefix=[];source=null}
+  lock(false);render()
+  if(!state.winner&&state.side===-1&&action!=='chat'&&action!=='forget')return run('play',{banter:$('banter').checked})
+ }catch(e){lock(false);if(state)render();$($('welcome').open?'loginError':'error').textContent=e.message}
+}
+async function login(){
+ if(busy)return
+ const {profiles}=await api('profiles');$('profiles').replaceChildren(new Option('New player',''),...profiles.map(x=>new Option(x,x)))
+ $('player').value='';$('welcome').showModal()
+}
+$('profiles').onchange=()=>$('player').value=$('profiles').value
+$('welcome').oncancel=e=>{if(!state)e.preventDefault()}
+$('login').onsubmit=e=>{e.preventDefault();run('open',{name:$('player').value,enabled:$('enabled').checked})}
+$('profile').onclick=login
+function pool(){return state.moves.map((m,i)=>[m,i]).filter(([m])=>prefix.every(([a,b],j)=>m[j][0]===a&&m[j][1]===b))}
+function completedTurn(){
+ // Identical bearing-off paths can consume the dice in either order.
+ // Commit only a full path, using the first legal ID for that exact path.
+ return pool().find(([m])=>m.length===prefix.length)?.[1]??null
+}
+function choose(n){
+ if(busy||frames||state.side!==1||state.winner)return
+ const options=pool().map(([m])=>m[prefix.length]).filter(Boolean)
+ if(source!==null&&options.some(([a,b])=>a===source&&b===n)){prefix.push([source,n]);source=null}
+ else source=options.some(([a])=>a===n)?n:null
+ render()
+}
+function draw(s){
+ let b=s.board.slice(),targets=new Set(),path=frames?[]:prefix
+ for(let [a,d] of path){b[a]--;if(d){if(b[d]===-1){b[0]--;b[d]=0}b[d]++}}
+ if(!frames)for(let [m] of pool()){let st=m[path.length];if(st&&(source===null||source===st[0]))targets.add(source===null?st[0]:st[1])}
+ let svg='<defs><linearGradient id="wood" x2="0.9" y2="1"><stop stop-color="#bd8257"/><stop offset=".48" stop-color="#69422f"/><stop offset="1" stop-color="#a16c48"/></linearGradient><radialGradient id="w" cx=".35" cy=".2" r=".82"><stop stop-color="#fffef1"/><stop offset="1" stop-color="#ddc8a3"/></radialGradient><radialGradient id="k" cx=".35" cy=".2" r=".85"><stop stop-color="#485457"/><stop offset="1" stop-color="#101719"/></radialGradient></defs><rect width="860" height="600" rx="15" fill="url(#wood)"/><rect x="14" y="29" width="774" height="542" fill="#23645d"/><rect x="374" y="25" width="54" height="550" fill="url(#wood)"/>'
+ const txt=(x,y,t,color='#fff0d3',size=16)=>'<text x="'+x+'" y="'+y+'" fill="'+color+'" text-anchor="middle" font-size="'+size+'" font-weight="600">'+t+'</text>'
+ function stack(n,x,top,count,bar=false){
+ const dir=top?1:-1, y=top?29:571, total=Math.abs(count),light=count>0
+ const active=!frames&&(targets.has(n)||source===n&&n>0)
+ svg+='<g '+(active?'role="button" tabindex="0" aria-label="'+(n===25?'Bar':n||'Off')+'" data-p="'+n+'"':'')+'>'
+ if(!bar){svg+='<path d="M'+(x-29)+' '+y+'h58l-29 '+dir*223+'Z" fill="'+(n%2?'#e7bc86':'#ae5338')+'"/>';svg+=txt(x,top?21:592,n)}
+ for(let j=0;j<Math.min(total,5);j++){
+ let cy=y+dir*(26+j*46)
+ svg+='<circle cx="'+x+'" cy="'+(cy+3)+'" r="23" fill="#06161290"/><circle cx="'+x+'" cy="'+cy+'" r="23" fill="url(#'+(light?'w':'k')+')" stroke="'+(light?'#fff2d8':'#0a1314')+'" stroke-width="2"/><circle cx="'+x+'" cy="'+cy+'" r="17" fill="none" stroke="'+(light?'#b9a886':'#536162')+'"/>'
+ if(j===4&&total>5)svg+=txt(x,cy+6,total,light?'#28231e':'white')
+ }
+ if(active)svg+='<rect class="target" x="'+(x-26)+'" y="'+(top?31:325)+'" width="52" height="244" rx="9" fill="none" stroke="'+(n===source?'white':'#ffdb66')+'" stroke-width="3"/>'
+ svg+='</g>'
+ }
+ for(let i=0;i<12;i++){let x=44+i*60+(i>=6?54:0);stack(i+13,x,true,b[i+13]);stack(12-i,x,false,b[12-i])}
+ stack(-1,401,true,b[0],true);stack(25,401,false,b[25],true)
+ for(let side of [1,-1]){
+ let off=15-b.reduce((sum,v)=>sum+Math.max(0,v*side),0),y=side===1?327:29
+ $(side===1?'white':'black').textContent=off+' off'
+ svg+='<g '+(side===1&&targets.has(0)?'role="button" tabindex="0" data-p="0" aria-label="Bear off"':'')+'><rect class="target" x="799" y="'+y+'" width="50" height="244" rx="7" fill="#452f26" stroke="'+(side===1&&targets.has(0)?'#ffdb66':'#bd895c')+'" stroke-width="3"/>'
+ svg+=txt(824,y+23,'OFF','#efd8ab',13)
+ for(let i=0;i<off;i++)svg+='<rect x="804" y="'+(y+225-i*13)+'" width="40" height="11" rx="4" fill="'+(side===1?'#f2e4c7':'#182526')+'"/>'
+ svg+='</g>'
+ }
+ s.dice.forEach((d,i)=>{
+ let x=582+i*52,white=s.side===1
+ svg+='<rect x="'+(x-21)+'" y="279" width="42" height="42" rx="8" fill="'+(white?'#fff3d7':'#152223')+'"/>'
+ for(let p of ['','4','08','048','0268','02468','023568'][d])svg+='<circle cx="'+(x+(p%3-1)*12)+'" cy="'+(300+(Math.floor(p/3)-1)*12)+'" r="3.7" fill="'+(white?'#172a2a':'#fff3d7')+'"/>'
+ })
+ if(path.length)svg+=txt(200,306,fmt(path))
+ $('board').innerHTML=svg
+}
+function render(){
+ let s=frames?frames[frame]:state
+ draw(s);$('name').textContent=state.name;$('counter').textContent=(frames?'REPLAY · ':'')+(s.winner?'FINAL':'TURN '+(frames?frame+1:state.ply+1))
+ $('last').textContent=s.last
+ const max=frames&&frames!==state.timeline?frames.length-1:state.ply, pos=frames?frame:max
+ $('slider').max=max;$('slider').value=pos;$('slider').disabled=!max
+ $('prev').disabled=pos===0;$('next').disabled=pos===max
+ $('exit').hidden=!frames;$('play').hidden=!!frames;$('forget').disabled=!!frames
+ $('status').textContent=s.winner?(s.winner===1?'You won':'BitNet won'):frames?(s.play||'Current position'):s.side===1?'Your roll · '+s.dice.join(' / '):'BitNet to play'
+ const ready=completedTurn()!==null, pass=ready&&!prefix.length
+ $('undo').hidden=!!frames||!!s.winner||s.side===-1
+ $('play').textContent=s.winner?'New game':s.side===-1?'Retry BitNet':pass?'Pass turn':'Play turn'
+ $('play').disabled=!s.winner&&s.side===1&&!ready
+ $('hint').textContent=frames?'Viewing history. Your live turn is unchanged.':s.winner||s.side===-1?'':pass?'No legal moves. Pass to BitNet.':ready?'Turn complete. Click Play turn to confirm.':source!==null?'Choose a highlighted destination.':prefix.length?'Select your next checker.':'Select a highlighted checker.'
+ $('undo').disabled=!prefix.length&&source===null
+ let [a,b,c,d]=state.score
+ $('score').textContent=(a+c)+' wins · '+(b+d)+' losses'
+ $('modes').textContent='Experience on '+c+'–'+d+'  /  off '+a+'–'+b
+ $('mode').textContent='EXPERIENCE '+(state.enabled?'ON':'OFF')
+ $('metrics').textContent=state.calls+' move calls · '+state.latency+' ms avg · '+state.invalid+' invalid'
+ $('messages').replaceChildren()
+ for(let [who,msg] of state.messages){let p=document.createElement('p');p.textContent=who+' · '+msg;$('messages').append(p)}
+ $('messages').scrollTop=$('messages').scrollHeight
+ $('message').disabled=$('chat').querySelector('button').disabled=!!frames
+}
+$('board').onclick=e=>{let g=e.target.closest('[data-p]');if(g)choose(+g.dataset.p)}
+$('board').onkeydown=e=>{if(e.key==='Enter')$('board').onclick(e)}
+$('undo').onclick=()=>{if(source===null)prefix.pop();source=null;render()}
+$('play').onclick=()=>state.winner?run('new',{enabled:confirm('Use experience? OK enables it. Cancel plays without it.')}):run('play',{choice:state.side===1?completedTurn():null,banter:$('banter').checked})
+$('chat').onsubmit=e=>{e.preventDefault();run('chat',{message:$('message').value});$('message').value=''}
+$('forget').onclick=()=>{if(confirm('Exclude all games through this one from future experience? Scores and replays remain.'))run('forget')}
+$('replay').onclick=async()=>{
+ lock(true)
+ try{frames=(await api('replay')).frames;frame=0}
+ catch(e){$('error').textContent=e.message}
+ finally{lock(false);render()}
+}
+function seek(i){
+ if(!frames)frames=state.timeline
+ if(frames===state.timeline&&i>=state.ply)frames=null
+ else frame=Math.max(0,Math.min(i,frames.length-1))
+ render()
+}
+$('slider').oninput=e=>seek(+e.target.value)
+$('next').onclick=()=>seek(+$('slider').value+1);$('prev').onclick=()=>seek(+$('slider').value-1)
+$('exit').onclick=()=>{frames=null;render()}
+login()
+</script></html>

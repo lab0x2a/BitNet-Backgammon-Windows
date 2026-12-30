@@ -1,0 +1,15 @@
+.build/
+dist/
+build/
+*.db*
+*.sqlite*
+*.gguf.*
+*.safetensors
+*.gguf
+*.dat
+*.part
+*.spec
+__pycache__/
+*.exe
+*.dll
+*.log
