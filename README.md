@@ -6,11 +6,11 @@ Play backgammon against Microsoft BitNet b1.58 2B4T on your Windows CPU. The gam
 
 ## Download for Windows
 
-[**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon/releases/download/v1.0.1/BitNet-Backgammon.exe) · 15 MB
+[**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.0.1/BitNet-Backgammon.exe) · 15 MB
 
-[**Download weights.dat**](https://github.com/lab0x2a/BitNet-Backgammon/releases/download/v1.0.1/weights.dat) · 1.19 GB
+[**Download weights.dat**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.0.1/weights.dat) · 1.19 GB
 
-[Version 1.0.1 release notes and license](https://github.com/lab0x2a/BitNet-Backgammon/releases/tag/v1.0.1)
+[Version 1.0.1 release notes and license](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/tag/v1.0.1)
 
 **Requirements** — Windows 11 x64, an Intel or AMD CPU with AVX2, FMA, F16C and BMI2, at least 2 GB of free disk space and several GB of available RAM. The desktop table uses Microsoft Edge in app mode. You can also use a modern default browser.
 
@@ -89,7 +89,7 @@ The game record shows mean milliseconds per move-selection call and invalid coun
 4221b252fdd5fd25e15847adfeb5ee88886506ba50b8a34548374492884c2162
 ```
 
-[Weights release and MIT license](https://github.com/lab0x2a/BitNet-Backgammon/releases/tag/weights-v1). Distribute as a release asset only. The executable's Licenses button opens THIRD_PARTY.txt. See [Microsoft BitNet](https://github.com/microsoft/BitNet/tree/0b341e582afbf9e1011f24744b554c96a3477eb5) and its pinned llama.cpp fork.
+[Weights release and MIT license](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/tag/weights-v1). Distribute as a release asset only. The executable's Licenses button opens THIRD_PARTY.txt. See [Microsoft BitNet](https://github.com/microsoft/BitNet/tree/0b341e582afbf9e1011f24744b554c96a3477eb5) and its pinned llama.cpp fork.
 
 ## Build from source
 

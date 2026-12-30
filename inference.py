@@ -12,7 +12,7 @@ from engine import notation, off
 
 SHA = '4221b252fdd5fd25e15847adfeb5ee88886506ba50b8a34548374492884c2162'
 SIZE = 1187801280
-URL = 'https://github.com/lab0x2a/BitNet-Backgammon/releases/download/weights-v1/weights.dat'
+URL = 'https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/weights-v1/weights.dat'
 MODEL = 'microsoft/bitnet-b1.58-2B-4T-gguf/i2_s@' + SHA
 VOICE = ('Roleplay as my mischievous rival in backgammon. Speak directly to me, '
          'in character, one short line of dialogue only. ')
