@@ -24,6 +24,16 @@ def off(board, side):
     return 15 - sum(max(0, side*n) for n in board)
 
 
+def points(board, winner):
+    """Undoubled points on a finished board, including the loser's bar."""
+    if off(board,winner)!=15:
+        raise ValueError('Game is still in progress')
+    if off(board,-winner):
+        return 1
+    home_and_bar = board[:7] if winner==1 else board[19:]
+    return 3 if any(n*winner<0 for n in home_and_bar) else 2
+
+
 def steps(board, side, die):
     bar = 25 if side == 1 else 0
     pieces = [i for i, n in enumerate(board) if side*n > 0]

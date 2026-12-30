@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,12 @@ static const llama_vocab *vocab;
 extern "C" __declspec(dllexport) int start_model(const char *path, int threads) {
     llama_backend_init();
     auto mp = llama_model_default_params();
+    // Microsoft's I2_S export omits the Llama 3 pre-tokenizer metadata.
+    llama_model_kv_override overrides[2]{};
+    overrides[0].tag=LLAMA_KV_OVERRIDE_TYPE_STR;
+    strcpy(overrides[0].key,"tokenizer.ggml.pre");
+    strcpy(overrides[0].val_str,"llama-bpe");
+    mp.kv_overrides=overrides;
     mp.n_gpu_layers = 0;
     model = llama_model_load_from_file(path, mp);
     if (!model) return 1;
@@ -27,10 +34,12 @@ extern "C" __declspec(dllexport) int start_model(const char *path, int threads) 
 // For conversation, decode freely until EOS or the reply limit.
 extern "C" __declspec(dllexport) int generate(const char *text, int choices, char *out, int capacity) {
     std::vector<llama_token> ids(1980);
-    int n = llama_tokenize(vocab, text, strlen(text), ids.data(), ids.size(), true, false);
+    int n = llama_tokenize(vocab, text, strlen(text), ids.data(), ids.size()-16, true, false);
     if (n <= 0) return 1;
-    ids.push_back(0);
-    ids[n++] = llama_vocab_eos(vocab);
+    const char *suffix="<|eot_id|>Assistant:";
+    int added=llama_tokenize(vocab,suffix,strlen(suffix),ids.data()+n,16,false,true);
+    if (added<=0) return 1;
+    n+=added;
     static std::vector<llama_token> previous;
     int prefix=0;
     while (prefix<n-1 && prefix<int(previous.size()) && ids[prefix]==previous[prefix]) ++prefix;
@@ -44,6 +53,15 @@ extern "C" __declspec(dllexport) int generate(const char *text, int choices, cha
         if (llama_decode(ctx, llama_batch_get_one(ids.data()+pos, std::min(256,n-pos)))) return 2;
     previous.assign(ids.begin(),ids.begin()+n);
     std::string answer;
+    std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(nullptr, llama_sampler_free);
+    if (!choices) {
+        sampler.reset(llama_sampler_chain_init(llama_sampler_chain_default_params()));
+        llama_sampler_chain_add(sampler.get(),llama_sampler_init_penalties(48,1.15f,0.1f,0.0f));
+        llama_sampler_chain_add(sampler.get(),llama_sampler_init_top_k(40));
+        llama_sampler_chain_add(sampler.get(),llama_sampler_init_top_p(0.92f,1));
+        llama_sampler_chain_add(sampler.get(),llama_sampler_init_temp(0.78f));
+        llama_sampler_chain_add(sampler.get(),llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+    }
     for (int i=0; i<48; ++i) {
         float *logits = llama_get_logits_ith(ctx, -1);
         if (!logits) return 3;
@@ -59,8 +77,8 @@ extern "C" __declspec(dllexport) int generate(const char *text, int choices, cha
             }
             break;
         }
-        llama_token token=std::max_element(logits, logits+llama_vocab_n_tokens(vocab))-logits;
-        if (llama_vocab_is_eog(vocab,token)) break;
+        llama_token token=llama_sampler_sample(sampler.get(),ctx,-1);
+        if (llama_vocab_is_eog(vocab,token) || token==ids[n-added]) break;
         char part[512];
         int len=llama_token_to_piece(vocab,token,part,sizeof(part),0,false);
         if (len<0) return 5;

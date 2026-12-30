@@ -27,16 +27,25 @@ class Rules(unittest.TestCase):
         before=dict(board=b,side=1,dice=[2,6])
         state=dict(board=after,winner=None,last='White 2/off 2/off')
         prompts=[]
-        def select(prompt,count):
+        def generate(prompt,count):
             prompts.append(prompt)
-            return 'B'
-        player=ai.Player(select,lambda *args:None)
+            self.assertEqual(count,0)
+            return 'A tiny race!'
+        player=ai.Player(generate,lambda *args:None)
         line=player.banter(before,state,[['You','Feeling lucky?']],set())
-        self.assertIn('8 left',line)
+        self.assertEqual(line,'A tiny race!')
+        self.assertIn('8 left',prompts[0])
         self.assertIn('Feeling lucky?',prompts[0])
-        self.assertNotEqual(line,player.banter(before,state,[],{line}))
-        self.assertNotIn(line,prompts[-1])
-        self.assertFalse(player.banter(before,state,[],set(ai.reactions(before,state))))
+        self.assertNotIn(line,prompts[0])
+        self.assertFalse(player.banter(before,state,[],{line}))
+
+    def test_points(self):
+        for pieces,expected in [({1:-14},1),({7:-15},2),({6:-1,7:-14},3),({0:-1,17:-14},3)]:
+            b=board(pieces)
+            self.assertEqual(e.points(b,1),expected)
+            self.assertEqual(e.points(tuple(-x for x in reversed(b)),-1),expected)
+        with self.assertRaises(ValueError):
+            e.points(e.initial(),1)
 
     def test_opening_ties(self):
         with patch('engine.randbelow', side_effect=[2,2,0,5]):
@@ -120,7 +129,7 @@ class Local(unittest.TestCase):
                  for f in table.h.frames(table.game)])
         h=table.h
         self.addCleanup(h.db.close)
-        self.assertEqual(sum(h.stats(1)['score'][:2]),1)
+        self.assertEqual(sum(h.stats(1)['score'][:2]),e.points(table.state['board'],table.state['winner']))
         black=next(f for f in frames if f['side']==-1)
         args=black['board'],black['dice'],ai.MODEL
         self.assertIn('Past black',h.memory(*args))
@@ -130,6 +139,31 @@ class Local(unittest.TestCase):
         h.db.execute('UPDATE turns SET choice=-1 WHERE ply=1')
         with self.assertRaises(ValueError):
             h.frames(table.game)
+
+    def test_match_resume_and_next(self):
+        t=Table(self.root,lambda prompt,count:'A')
+        for bad in (0,-1,2,True,2.5,'3'):
+            with self.assertRaises(ValueError):
+                t.open('Test',True,bad)
+        rng=random.Random(14)
+        with patch('engine.randbelow',side_effect=lambda n:rng.randrange(n)):
+            t.open('Test',False,3)
+            points={1:0,-1:0}
+            for i in range(1,4):
+                for _ in range(500):
+                    if t.state['winner']:
+                        break
+                    t.play(0 if t.state['side']==1 else None,False)
+                winner=t.state['winner']
+                points[winner]+=e.points(t.state['board'],winner)
+                t.open('Test',True,7)
+                self.assertEqual(t.h.match(t.game),dict(number=i,length=3,white=points[1],
+                                 black=points[-1],finished=i==3))
+                new=t.request(dict(action='new',version=t.version(),length=5,enabled=True))
+                self.assertEqual(new['match']['length'],3 if i<3 else 5)
+                self.assertEqual(bool(new['enabled']),i==3)
+            self.assertEqual(new['match']['white']+new['match']['black'],0)
+        t.h.db.close()
 
     def test_invalid_retries_and_input(self):
         prompts=[]

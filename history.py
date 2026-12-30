@@ -26,7 +26,20 @@ def database(folder, name):
     CREATE TABLE IF NOT EXISTS calls(
       game INTEGER, ply INTEGER, kind TEXT, ms INTEGER, reply TEXT, valid INTEGER);
     """)
-    return History(db)
+    h = History(db)
+    columns = {row['name'] for row in db.execute('PRAGMA table_info(games)')}
+    if 'match_id' not in columns:
+        with db:
+            db.execute('BEGIN IMMEDIATE')
+            db.execute('ALTER TABLE games ADD COLUMN match_id INTEGER')
+            db.execute('ALTER TABLE games ADD COLUMN length INTEGER NOT NULL DEFAULT 1')
+            db.execute('ALTER TABLE games ADD COLUMN points INTEGER NOT NULL DEFAULT 0')
+            db.execute('UPDATE games SET match_id=id')
+            for game in db.execute('SELECT * FROM games WHERE winner IS NOT NULL').fetchall():
+                final = h.frames(game)[-1]
+                value = e.points(final['board'],game['winner'])
+                db.execute('UPDATE games SET points=? WHERE id=?',(value,game['id']))
+    return h
 
 
 class History:
@@ -36,12 +49,24 @@ class History:
     def latest(self):
         return self.db.execute('SELECT * FROM games ORDER BY id DESC LIMIT 1').fetchone()
 
-    def start(self, model, enabled):
+    def start(self, model, enabled, length=1, match_id=None):
+        if type(length)!=int or length<1 or length%2==0 or length>2**53-1:
+            raise ValueError('Choose a positive odd number of games.')
         dice = e.roll(True)
         with self.db:
-            self.db.execute('INSERT INTO games(model,enabled,starter,opening) VALUES(?,?,?,?)',
-                            (model, enabled, 1 if dice[0]>dice[1] else -1, json.dumps(dice)))
+            row = self.db.execute('''INSERT INTO games(model,enabled,starter,opening,length,match_id)
+                                  VALUES(?,?,?,?,?,?)''',
+                                  (model,enabled,1 if dice[0]>dice[1] else -1,json.dumps(dice),length,match_id))
+            if match_id is None:
+                self.db.execute('UPDATE games SET match_id=id WHERE id=?',(row.lastrowid,))
         return self.latest()
+
+    def match(self, game):
+        row = self.db.execute('''SELECT count(*),coalesce(sum(CASE WHEN winner=1 THEN points END),0),
+            coalesce(sum(CASE WHEN winner=-1 THEN points END),0),count(winner)
+            FROM games WHERE match_id=?''',(game['match_id'],)).fetchone()
+        return dict(number=row[0],length=game['length'],white=row[1],black=row[2],
+                    finished=row[3]==game['length'])
 
     def frames(self, game):
         board = e.initial()
@@ -81,7 +106,8 @@ class History:
                             (game,ply,side,json.dumps(board),json.dumps(dice),choice,
                              json.dumps(move),json.dumps(following)))
             if won:
-                self.db.execute('UPDATE games SET winner=? WHERE id=?',(side,game))
+                self.db.execute('UPDATE games SET winner=?,points=? WHERE id=?',
+                                (side,e.points(after,side),game))
         return dict(board=after,side=-side,dice=following,winner=side if won else None,
                     last=('White' if side==1 else 'Black')+' '+e.notation(move))
 
@@ -108,7 +134,7 @@ class History:
                             (game,ply,kind,round(seconds*1000),reply,valid))
 
     def stats(self, game):
-        score = [list(self.db.execute('SELECT count(*) FROM games WHERE enabled=? AND winner=?',
+        score = [list(self.db.execute('SELECT coalesce(sum(points),0) FROM games WHERE enabled=? AND winner=?',
                                      (mode,side)).fetchone())[0]
                  for mode in (0,1) for side in (1,-1)]
         metrics = self.db.execute("""SELECT count(*),coalesce(round(avg(ms)),0),

@@ -14,6 +14,8 @@ SHA = '4221b252fdd5fd25e15847adfeb5ee88886506ba50b8a34548374492884c2162'
 SIZE = 1187801280
 URL = 'https://github.com/lab0x2a/BitNet-Backgammon/releases/download/weights-v1/weights.dat'
 MODEL = 'microsoft/bitnet-b1.58-2B-4T-gguf/i2_s@' + SHA
+VOICE = ('Roleplay as my mischievous rival in backgammon. Speak directly to me, '
+         'in character, one short line of dialogue only. ')
 GUIDE = ('You play black in backgammon. Bear off all 15 before white. '
          'Black moves up to 24, white down to 1. Enter from bar first. '
          'One checker can be hit, two or more block. Home is 19-24 for black. '
@@ -61,7 +63,7 @@ class Native:
 
     def __call__(self, prompt, count):
         buf = ct.create_string_buffer(8192)
-        text = 'Human: ' + prompt + '\n\nBITNETAssistant: '
+        text = 'User: ' + prompt.strip()
         code = self.lib.generate(text.encode(), count, buf, len(buf))
         if code:
             raise RuntimeError(f'bitnet.cpp decode error {code}')
@@ -114,56 +116,71 @@ class Player:
         answer = self.ask(prompt+' Reply with its letter ID only.\n'+menu, len(options), 'move')
         return ord(answer)-65
 
-    def chat(self, board, last, message, recent=()):
-        prompt = (f'Backgammon. My white checkers off: {off(board,1)}. '
-                  f'Your black checkers off: {off(board,-1)}. Last turn: {last}.\n'
-                  + dialogue(recent)+'\nAnswer me briefly: '+message)
-        return self.ask(prompt,0,'chat').lstrip(': ').strip()
+    def chat(self, board, last, message, recent=(), context=''):
+        facts = context or f'Last turn: {last}.'
+        prompt = (VOICE+dialogue(recent)+facts+
+                  f' I have {15-off(board,1)} checkers left, you have {15-off(board,-1)}. I ask: '+message)
+        return self.speak(prompt,recent,'chat')
 
-    def banter(self, before, after, recent, used):
-        lines = [s for s in reactions(before,after) if s not in used]
-        if not lines:
+    def banter(self, before, after, recent, used, match=None):
+        facts = turn_facts(before,after,match)
+        if not facts:
             return ''
-        options = ['Stay silent',*lines]
-        menu = '\n'.join(f'{k} {v}' for k,v in zip(string.ascii_uppercase,options))
-        prompt = ('You play black. Pick a fitting playful response or stay silent. '
-                  f'Last turn: {after["last"]}. Roll: {before["dice"]}.\n'
-                  +dialogue(recent)+'\n'+menu)
-        choice = self.ask(prompt,len(options),'banter')
-        return '' if choice=='A' else options[ord(choice)-65]
+        prompt = VOICE+dialogue(recent)+facts+' Tease me about this play, or stay silent.'
+        return self.speak(prompt,recent,'banter',used)
+
+    def speak(self,prompt,recent,kind,used=()):
+        # Free vocabulary on every attempt. Never substitute text for a failed reply.
+        seen = {normal(line) for line in used}
+        seen.update(normal(line) for _,line in recent)
+        for _ in range(2):
+            raw = self.ask(prompt,0,kind)
+            line = raw.strip(' :\"“”').splitlines()
+            line = line[0].strip() if line else ''
+            words = normal(line)
+            if kind=='banter' and ('silent' in words or words in ('pass','silence')):
+                return ''
+            if (words and words not in seen and words not in normal(prompt) and not line.endswith(':')
+                    and not any(words.split()[:3]==old.split()[:3] for old in seen)
+                    and not any(part in words for part in ('tease me','witty sentence','bitnetassistant'))
+                    and len(words.split())>=2 and len(set(words.split()))>=len(words.split())*.6):
+                return line
+        if kind=='chat':
+            raise ValueError('BitNet repeated itself. Try rephrasing.')
+        return ''
+
+
+def normal(line):
+    return ' '.join(''.join(c.lower() if c.isalnum() else ' ' for c in line).split())
 
 
 def dialogue(recent):
-    return '\n'.join(f'{who}: {line[:100]}' for who,line in recent[-4:])
+    return ''.join(('Me' if who=='You' else 'You')+': '+line[:100]+'\n'
+                   for who,line in recent[-4:] if who!='Chat error')
 
 
-def reactions(before,after):
-    """Only offer remarks whose premise follows from the committed turn."""
+def turn_facts(before,after,match=None):
+    """Describe what happened, in the human speaker's perspective."""
     b, a, side = before['board'], after['board'], before['side']
-    mine = side == -1
-    if after['winner']:
-        return (['That last checker took its sweet time. Rematch?', 'I got all fifteen out! Another round?']
-                if mine else ['You beat me to the last checker. Well played!', 'All fifteen! Can I get a rematch?'])
-    lines = []
+    actor, other, bar = ('I','your',25) if side==1 else ('You','my',0)
+    x,y = before['dice']
+    events = []
     if a==b:
-        return (["You're really making me sit this one out?", "No way through. Your turn!"]
-                if mine else ['No moves? I’ll take it from here.', 'You can have the dice back in a moment.'])
-    if abs(a[25 if mine else 0])>abs(b[25 if mine else 0]):
-        lines += (['How’s the view from the bar?', 'I saved you a seat at the bar.']
-                  if mine else ['Hey, I was using that checker!', 'You sent me back to the bar? Rude.'])
-    if abs(a[0 if mine else 25])<abs(b[0 if mine else 25]):
-        lines += (['Miss me? I’m back on the board.','Found a way in!']
-                  if mine else ['Back already? That was a short visit.', 'I left you a gap, didn’t I?'])
+        events.append('could not move')
+    if abs(a[25-bar])>abs(b[25-bar]):
+        events.append(f'sent {other} checker to the bar')
+    if abs(a[bar])<abs(b[bar]):
+        events.append('came off the bar')
     n = off(a,side)-off(b,side)
     if n:
-        left = 15-off(a,side)
-        lines += ([f'I’ve got {left} left. Are you counting too?', 'One step closer to an empty board!']
-                  if mine else [f'Only {left} left? I’d better hurry.', 'Hey, slow down with that bear-off!'])
-        if n>1:
-            lines.append(f'{n} off in one turn! '+('Your move.' if mine else 'Give me a chance!'))
-    x,y = before['dice']
-    if x==y:
-        lines += ([f'Double {x}s! I could get used to that.','Four moves to play with? Yes please.']
-                  if mine else [f'Double {x}s? Where do I order those?', 'Save some doubles for me!'])
-    return lines
+        events.append(f'bore off {n} with {15-off(a,side)} left')
+    if after['winner']:
+        events.append('won the game')
+    if not events and x!=y:
+        return ''
+    roll = f'double {x}' if x==y else f'{x} and {y}'
+    facts = actor+' rolled '+roll+''.join(' and '+event for event in events)+'.'
+    if match and match['length']>1:
+        facts+=f" Match points: me {match['white']}, you {match['black']}."
+    return facts
 

@@ -1,6 +1,6 @@
 # BitNet Backgammon V1
 
-Single games against Microsoft BitNet b1.58 2B4T on Windows. No cube, match scoring, model training, online opponent or account.
+Play a fixed number of backgammon games against Microsoft BitNet b1.58 2B4T on a Windows CPU. The rules engine validates each play. BitNet makes its own decisions and generates its own table talk locally.
 
 ## Install and play
 
@@ -10,26 +10,42 @@ The GitHub release currently provides the weights and their license. Build the W
 2. Put **BitNet-Backgammon.exe** in a writable, preferably unsynced folder. For offline use, put [weights.dat](https://github.com/lab0x2a/BitNet-Backgammon/releases/download/weights-v1/weights.dat) alongside it. The executable contains Python, SQLite, the CPU runtime, native launcher, board and notices. No installation of development tools is needed. This local build is unsigned.
 3. Double-click the executable. Leave the launcher open. It checks the file on every start. If missing, it downloads the pinned GitHub asset to a temporary file and verifies length and SHA-256 before renaming. A mismatched existing file stops startup. Move it aside and restart to fetch the correct version. The application needs no outbound connection with valid weights present. The table listens only on a random loopback port with a random URL. Use **Open in browser** for the same table. Quit from the launcher.
 4. Enter a new name or select a saved player. The first use creates `name.db` beside the executable. Use one instance per folder and one active table. To transfer or back up profiles, quit first, then copy the database files. A synced folder such as OneDrive may upload files independently of the application.
-5. White moves from 24 to 1. Each player rolls one opening die. Ties are rerolled and the higher roller uses both dice. Select a highlighted checker and its destination for each step. Click the lower **OFF** tray to bear off. **Undo** reverses unsubmitted steps. **Play turn** enables when all required steps are complete, including when two dice orders give the same visible path. Use **Pass turn** when blocked. Black passes automatically. Rolls use Python's OS-backed secrets module.
-6. Drag **History** or use its arrows to inspect this game. Move to the right end or click **Back to game** to resume with unsubmitted moves intact. **Replay** opens the last completed game.
-7. **Table talk** generates free-form replies with the recent conversation and game state. Opt into **Taunts** to let BitNet select an event-specific written line or stay silent after a hit, re-entry, double, pass, bear-off or win. The app excludes lines already used in the session and waits at least three turns between remarks. Chat can be inaccurate and never controls the board.
+5. Choose a positive odd number of games, such as 1, 3 or 5. The default is 3. An existing match resumes at its saved length. **Next game** continues the match and **New match** lets you change settings after the last game.
+6. White moves from 24 to 1. Opening ties are rerolled and the higher roller uses both dice. Select a highlighted checker, then a highlighted point, point number or the lower **OFF** tray. Clicking an invalid destination clears the selection. Click a different playable checker to switch. If it occupies a valid destination, click the point number to land there. Right-click the board to cancel a selection or reverse an unsubmitted step.
+7. **Play turn** enables once every required step is complete. **Auto Play** submits the completed turn immediately and passes when blocked. It never chooses a checker for you. The dice animation shows the engine's OS-generated roll. Black's checkers move in sequence, including bar entries, hits and bear-offs. The browser's reduced-motion setting skips animations.
+8. Drag **History** or use its arrows to inspect this game. Move to the right end or click **Back to game** to resume with unsubmitted moves intact. **Replay** opens the last completed game.
+9. **Table talk** uses free-form text generation for messages and optional taunts. BitNet gets recent dialogue, the latest game event and relevant match context. Hits, re-entry, doubles, passes, bearing off and wins can prompt an original line. The app limits frequency and filters repeated output. No scripted response replaces a failed generation. Chat can be inaccurate and never controls the board.
+
+## Scoring
+
+The winner earns points based on the losing side's position when the last checker comes off. These are [undoubled backgammon scores](https://www.bkgm.com/rules.html).
+
+| Result | Points | Losing position |
+| --- | ---: | --- |
+| Single | 1 | At least one checker borne off |
+| Gammon | 2 | None borne off, none on the bar or in the winner's home board |
+| Backgammon | 3 | None borne off and at least one on the bar or in the winner's home board |
+
+Each match lasts the chosen number of games. The higher total wins. Equal points produce a draw, which is possible even with an odd game count. There is no doubling cube. Existing single games become one-game matches on first opening. The app replays finished games to calculate historical points and preserves pending rolls.
 
 ## Experiments
 
-Experience mode is fixed per game. The checkbox applies to a new player, and **New game** offers another choice after a result. Reopening a profile restores any unfinished game including the pending dice. Scores are shown as human wins and losses overall and separately for each mode. Replay steps through the last completed game, or the current game if none has finished. It validates each saved sequence and uses the original dice without inference.
+Experience mode is fixed for a match. The scoreboard shows match points and cumulative human and BitNet points separately for each mode. Replay validates each saved sequence and uses the original dice without inference.
 
 When enabled, up to two of the closest matching past black positions with the same dice and model are included with their actual moves and final outcomes. The search uses absolute checker-count differences across the latest 2,000 eligible black turns. Both modes record results. Disabled games do not read experience. Reset excludes all games through the current game from future retrieval and keeps scores and history. The weights never change. Improvement is an experimental question.
 
 The game record shows mean milliseconds per move-selection call and invalid counts for this game. A turn can require several calls. SQLite tables:
 
-- `games` records model digest, mode, opening, retrieval eligibility and winner (+1 human, -1 BitNet).
+- `games` records match ID, length, points, model digest, mode, opening, retrieval eligibility and winner (+1 human, -1 BitNet).
 - `turns` records position, side, roll, zero-based complete sequence ID, steps and following roll.
 - `calls` records ply, kind, latency, raw reply or error and validity. Chat replies are local. The visible chat clears when reopening a profile.
 
 ## Implementation
 
 - `engine.py` generates legal paths in both orders and takes the maximum usable dice, with higher-die priority for a single play. Signed counts represent 24 points plus two bars. There is no positional evaluator.
-- `inference.py` and `bridge.cpp` use the official GGUF chat format and bitnet.cpp CPU logits. Choice decoding masks tokens to the displayed letter IDs. Up to 26 complete sequences are presented at once. Larger sets are partitioned by legal step prefixes chosen by BitNet until a complete-turn menu fits. No branches are pruned by strength. Choice order follows generation order and letter bias is possible. Invalid replies get two corrective retries and then an explicit failure. A runtime error stops selection immediately. Retry preserves the roll. A forced pass is a rules action.
+- `inference.py` and `bridge.cpp` use bitnet.cpp CPU logits. The bridge supplies the missing Llama 3 pre-tokenizer metadata in memory and uses the [Microsoft tokenizer's User and Assistant roles and end-of-turn separator](https://huggingface.co/microsoft/bitnet-b1.58-2B-4T/blob/main/tokenizer_config.json). Text generation uses temperature, top-k, top-p and repetition penalties. Only move selection masks tokens to legal IDs.
+- Each decision presents up to 26 complete sequences at once. Larger sets are partitioned by legal step prefixes chosen by BitNet until a complete-turn menu fits. No branches are pruned by strength. Choice order follows generation order and letter bias is possible. Invalid replies get two corrective retries and then an explicit failure. A runtime error stops selection immediately. Retry preserves the roll. A forced pass is a rules action.
+- `native.ps1` patches the pinned fork's shared feed-forward graph in the build directory to use [Microsoft's squared ReLU activation](https://huggingface.co/microsoft/bitnet-b1.58-2B-4T/blob/main/config.json) for b1.58. It leaves the downloaded model unchanged. Rebuild the DLL before packaging.
 - `history.py` owns SQLite and replay. `game.py` coordinates turns. `app.py` serves `board.html` and starts the desktop launcher.
 
 ## Model and licensing
