@@ -6,14 +6,36 @@ const fs = require('node:fs')
 const script = fs.readFileSync(__dirname+'/board.html','utf8').split('<script>')[1].split('</script>')[0]
 function table(moves){
   const elements = {}
-  const getElementById = id => elements[id] ??= {querySelector(){return {}},replaceChildren(){},append(){}}
+  const getElementById = id => elements[id] ??= {querySelector(){return this.button??={}},replaceChildren(){},append(){},close(){}}
   const board = [0,7,3,...Array(15).fill(0),-3,-3,-2,-1,-3,-1,-2,0]
   const snapshot = {board,side:1,dice:[2,6],ply:1,moves,messages:[],score:[0,0,0,0],match:{length:3,number:1,white:0,black:0},
     timeline:[{board,side:-1,dice:[1,2],play:'19/20 19/21'}]}
-  const context=vm.createContext({document:{getElementById},snapshot})
+  const context=vm.createContext({document:{getElementById,querySelectorAll:()=>[elements.message,elements.chat.button]},snapshot,matchMedia:()=>({matches:true})})
   vm.runInContext(script.trim().replace(/login\(\)$/,'')+'\nstate=snapshot;render()',context)
   return {elements, run:code=>vm.runInContext(code,context)}
 }
+test('typing while thinking keeps the draft and blocks Send and Enter',async()=>{
+  const {elements,run}=table([[]])
+  const submit=()=>elements.chat.onsubmit({preventDefault(){}})
+  run('let sent=[];api=async(action,data)=>{sent.push(data.message);return snapshot};lock(true)')
+  elements.message.value="don't be so sure"
+  assert.equal(elements.message.disabled,false)
+  assert.equal(elements.chat.button.disabled,true)
+  submit()
+  assert.equal(elements.message.value,"don't be so sure")
+  assert.equal(run('sent.length'),0)
+  run('lock(false);render()')
+  submit()
+  assert.equal(elements.message.value,'')
+  assert.equal(run('sent[0]'),"don't be so sure")
+  elements.message.value='Next draft'
+  submit()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(run('sent.length'),1)
+  assert.equal(elements.message.value,'Next draft')
+  assert.equal(elements.chat.button.disabled,false)
+})
+
 test('two orders of 2 and 6 bear off exactly the same pair',()=>{
   const {elements,run}=table([[[2,0,2],[2,0,6]],[[2,0,6],[2,0,2]]])
   run('choose(2);choose(0)')

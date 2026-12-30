@@ -16,6 +16,36 @@ def board(points):
     return tuple(points.get(i,0) for i in range(26))
 
 
+class Chat(unittest.TestCase):
+    def reply(self, *answers):
+        self.prompts = []
+        replies = iter(answers)
+        def generate(prompt,count):
+            self.assertEqual(count,0)
+            self.prompts.append(prompt)
+            return next(replies)
+        return ai.Player(generate,lambda *args:None).chat(
+            e.initial(),'Black 5/9 19/22',"don't be so sure",
+            [('BitNet',"Looks like even the gods aren't on your side today.")])
+
+    def test_short_and_similar_replies(self):
+        for answer in ('Really?', 'Looks like even I underestimated you.'):
+            self.assertEqual(self.reply(answer),answer)
+            self.assertEqual(len(self.prompts),1)
+
+    def test_echo_retries_with_new_context(self):
+        self.assertEqual(self.reply("Don't be so sure!",'We shall see.'),'We shall see.')
+        self.assertNotEqual(*self.prompts)
+        self.assertIn("don't be so sure",self.prompts[1])
+        self.assertEqual(self.reply("Don't be so sure!", "don't be so sure"),'')
+
+    def test_runtime_errors_are_visible(self):
+        def broken(*args):
+            raise RuntimeError('decode failed')
+        with self.assertRaisesRegex(RuntimeError,'decode failed'):
+            ai.Player(broken,lambda *args:None).chat(e.initial(),'','Hello')
+
+
 class Rules(unittest.TestCase):
     def test_equivalent_bear_off_orders_and_reactions(self):
         b=board({1:7,2:3,18:-3,19:-3,20:-2,21:-1,22:-3,23:-1,24:-2})

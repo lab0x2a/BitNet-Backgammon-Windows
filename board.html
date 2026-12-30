@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BitNet Backgammon 1.0.1</title>
+<title>BitNet Backgammon 1.0.2</title>
 <style>
 *{box-sizing:border-box}body{background:#0d2223;color:#f9efd9;margin:0;font:15px/1.45 "Segoe UI",sans-serif}
 main{max-width:1290px;margin:auto;padding:20px 3vw}header,.row,form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -71,7 +71,7 @@ async function api(action,extra={}){
  const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,version:state?.version,...extra})})
  const v=await r.json();if(v.error)throw Error(v.error);return v
 }
-function lock(v){busy=v;document.querySelectorAll('button,input,select').forEach(el=>el.disabled=v)}
+function lock(v){busy=v;document.querySelectorAll('button,input,select').forEach(el=>{if(el!==$('message'))el.disabled=v})}
 async function run(action,data={}){
  if(busy)return
  lock(true);$('error').textContent=$('loginError').textContent=''
@@ -80,6 +80,7 @@ async function run(action,data={}){
  try{
   const previous=state, updated=await api(action,data)
   $('welcome').close();frames=null
+  if(action==='open'&&previous?.name!==updated.name)$('message').value=''
   if(action!=='chat'&&action!=='forget'){prefix=[];source=null}
   state=updated
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -270,7 +271,13 @@ $('matchForm').onsubmit=e=>{
  $('newMatch').close()
  run('new',{length:$('newLength').valueAsNumber,enabled:$('newEnabled').checked})
 }
-$('chat').onsubmit=e=>{e.preventDefault();run('chat',{message:$('message').value});$('message').value=''}
+$('chat').onsubmit=e=>{
+ e.preventDefault()
+ const input=$('message'),message=input.value.trim()
+ if(busy||frames||!message)return
+ input.value=''
+ run('chat',{message})
+}
 $('forget').onclick=()=>{if(confirm('Exclude all games through this one from future experience? Scores and replays remain.'))run('forget')}
 $('replay').onclick=async()=>{
  lock(true)

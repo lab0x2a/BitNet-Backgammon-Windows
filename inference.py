@@ -118,35 +118,47 @@ class Player:
 
     def chat(self, board, last, message, recent=(), context=''):
         facts = context or f'Last turn: {last}.'
-        prompt = (VOICE+dialogue(recent)+facts+
-                  f' I have {15-off(board,1)} checkers left, you have {15-off(board,-1)}. I ask: '+message)
-        return self.speak(prompt,recent,'chat')
+        position = (facts+f' I have {15-off(board,1)} checkers left, '
+                    f'you have {15-off(board,-1)}.')
+        # A short retort or a familiar opening is fine in a direct conversation.
+        seen = {normal(line) for _,line in recent}
+        seen.add(normal(message))
+        prompts = (
+            VOICE+dialogue(recent)+position+'\nReply to my message: '+message,
+            VOICE+position+'\nGive a fresh, brief response in your own words. I said: '+message,
+        )
+        for prompt in prompts:
+            raw = self.ask(prompt,0,'chat')
+            line = raw.strip().splitlines()[0].strip(' :"“”') if raw.strip() else ''
+            words = normal(line)
+            if (words and words not in seen and not line.endswith(':')
+                    and not any(part in words for part in ('roleplay as','reply to my message','bitnetassistant'))
+                    and len(set(words.split()))>=len(words.split())*.6):
+                return line
+        # Suppress an echo without treating the player's message as an error.
+        return ''
 
     def banter(self, before, after, recent, used, match=None):
         facts = turn_facts(before,after,match)
         if not facts:
             return ''
         prompt = VOICE+dialogue(recent)+facts+' Tease me about this play, or stay silent.'
-        return self.speak(prompt,recent,'banter',used)
 
-    def speak(self,prompt,recent,kind,used=()):
         # Free vocabulary on every attempt. Never substitute text for a failed reply.
         seen = {normal(line) for line in used}
         seen.update(normal(line) for _,line in recent)
         for _ in range(2):
-            raw = self.ask(prompt,0,kind)
+            raw = self.ask(prompt,0,'banter')
             line = raw.strip(' :\"“”').splitlines()
             line = line[0].strip() if line else ''
             words = normal(line)
-            if kind=='banter' and ('silent' in words or words in ('pass','silence')):
+            if 'silent' in words or words in ('pass','silence'):
                 return ''
             if (words and words not in seen and words not in normal(prompt) and not line.endswith(':')
                     and not any(words.split()[:3]==old.split()[:3] for old in seen)
                     and not any(part in words for part in ('tease me','witty sentence','bitnetassistant'))
                     and len(words.split())>=2 and len(set(words.split()))>=len(words.split())*.6):
                 return line
-        if kind=='chat':
-            raise ValueError('BitNet repeated itself. Try rephrasing.')
         return ''
 
 
