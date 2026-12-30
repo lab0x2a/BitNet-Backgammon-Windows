@@ -2,27 +2,29 @@
 
 Play backgammon against Microsoft BitNet b1.58 2B4T on your Windows CPU. The game, opponent and table talk run locally. No account, cloud API, GPU or separate Python installation is required.
 
-**New in v1.0.1** — The optional **Donate** button beside the title opens Bluevine in a new tab only when clicked. Existing players can reuse their weights and profiles. This build is unsigned and Windows may block it under Smart App Control.
+**New in v1.0.3** — Click anywhere on a legal destination, including a stack of checkers or its count. This release also includes the v1.0.2 chat fixes. You can type while BitNet thinks, and short replies no longer trigger a false repetition error.
+
+**Upgrading from an earlier version?** Quit the launcher and back up your player databases. Replace only **BitNet-Backgammon.exe** in the same folder. Keep your existing **weights.dat** and player profiles.
 
 ## Download for Windows
 
-[**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.0.1/BitNet-Backgammon.exe) · 15 MB
+[**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.0.3/BitNet-Backgammon.exe) · 15 MB
 
-[**Download weights.dat**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.0.1/weights.dat) · 1.19 GB
+[**Download weights.dat**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.0.3/weights.dat) · 1.19 GB
 
-[Version 1.0.1 release notes and license](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/tag/v1.0.1)
+[Version 1.0.3 release notes and license](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/tag/v1.0.3)
 
 **Requirements** — Windows 11 x64, an Intel or AMD CPU with AVX2, FMA, F16C and BMI2, at least 2 GB of free disk space and several GB of available RAM. The desktop table uses Microsoft Edge in app mode. You can also use a modern default browser.
 
 ## Install and launch
 
-1. Create a writable folder such as `%LOCALAPPDATA%\BitNet-Backgammon`. Save **BitNet-Backgammon.exe** there. The executable is portable and unsigned.
+1. Create a writable folder such as `%LOCALAPPDATA%\BitNet-Backgammon`. Save **BitNet-Backgammon.exe** there. The executable is portable and unsigned. Windows Smart App Control may block it.
 2. **For automatic setup**, run the executable while online. It downloads the model once and checks its size and SHA-256. **For offline setup**, download both files above on a connected computer and copy them into the same folder on the computer where you want to play. Keep the filenames unchanged.
 3. Double-click **BitNet-Backgammon.exe** and leave the launcher open. Once the model loads, the game opens in its own window. If needed, select **Open in browser**. Use **Quit** in the launcher to close the local server.
 
 With verified weights in place, the game works offline. The server listens only on your computer. If verification fails, close the launcher, move the incorrect `weights.dat` aside and download a fresh copy. Automatic setup uses the original `weights-v1` download address, which serves the same file as Version 1.
 
-**Upgrading a test build?** Quit the game and back up your `.db` files. Replace the executable in the same folder. You can reuse your verified weights and existing profiles.
+The optional **Donate** button beside the title opens Bluevine in a new tab only when clicked.
 
 <details>
 <summary>Verify the downloads with PowerShell</summary>
@@ -35,7 +37,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\BitNet-Backgammon.exe, .\weights.d
 
 | File | SHA-256 |
 | --- | --- |
-| BitNet-Backgammon.exe | `1a3a519a6f5c6dec9c65d430a014dc477fb3337e539a7944c159777fe9f493bc` |
+| BitNet-Backgammon.exe | `f86b7c844b9e618501beaeedc3bd49e2321e58c8f052ce1f678b768fa86ec08e` |
 | weights.dat | `4221b252fdd5fd25e15847adfeb5ee88886506ba50b8a34548374492884c2162` |
 
 </details>
@@ -44,10 +46,10 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\BitNet-Backgammon.exe, .\weights.d
 
 1. Enter a new name or select a saved player. The first use creates `name.db` beside the executable. Use one instance per folder and one active table. To transfer or back up profiles, quit first, then copy the database files. A synced folder such as OneDrive may upload files independently of the application.
 2. Choose a positive odd number of games, such as 1, 3 or 5. The default is 3. An existing match resumes at its saved length. **Next game** continues the match and **New match** lets you change settings after the last game.
-3. White moves from 24 to 1. Opening ties are rerolled and the higher roller uses both dice. Select a highlighted checker, then a highlighted point, point number or the lower **OFF** tray. Clicking an invalid destination clears the selection. From v1.0.3 the whole destination is clickable, including stacked checkers and the count. A legal landing always takes priority. Clicking a playable point outside the destinations switches your selection. Click the gap between the rows to deselect. Right-click the board to cancel a selection or reverse an unsubmitted step.
+3. White moves from 24 to 1. Opening ties are rerolled and the higher roller uses both dice. Select a highlighted checker, then a highlighted point, point number or the lower **OFF** tray. Clicking an invalid destination clears the selection. The whole destination is clickable, including stacked checkers and the count. A legal landing always takes priority. Clicking a playable point outside the destinations switches your selection. Click the gap between the rows to deselect. Right-click the board to cancel a selection or reverse an unsubmitted step.
 4. **Play turn** enables once every required step is complete. **Auto Play** submits the completed turn immediately and passes when blocked. It never chooses a checker for you. The dice animation shows the engine's OS-generated roll. Black's checkers move in sequence, including bar entries, hits and bear-offs. The browser's reduced-motion setting skips animations.
 5. Drag **History** or use its arrows to inspect this game. Move to the right end or click **Back to game** to resume with unsubmitted moves intact. **Replay** opens the last completed game.
-6. **Table talk** uses free-form text generation for messages and optional taunts. BitNet gets recent dialogue, the latest game event and relevant match context. Hits, re-entry, doubles, passes, bearing off and wins can prompt an original line. The app limits taunt frequency. From v1.0.2 you can type while BitNet thinks. Send becomes available when it finishes. Direct replies can be short. If BitNet echoes a message, it gets a fresh prompt and a second echo is suppressed. No scripted response replaces a failed generation. Chat can be inaccurate and never controls the board.
+6. **Table talk** uses free-form text generation for messages and optional taunts. BitNet gets recent dialogue, the latest game event and relevant match context. Hits, re-entry, doubles, passes, bearing off and wins can prompt an original line. The app limits taunt frequency. You can type while BitNet thinks. Send becomes available when it finishes. Direct replies can be short. If BitNet echoes a message, it gets a fresh prompt and a second echo is suppressed. No scripted response replaces a failed generation. Chat can be inaccurate and never controls the board.
 
 ## Scoring
 
