@@ -101,15 +101,15 @@ git -C .build/BitNet checkout 0b341e582afbf9e1011f24744b554c96a3477eb5
 git -C .build/BitNet submodule update --init --recursive
 curl.exe -fLsS https://github.com/mstorsjo/llvm-mingw/releases/download/20250114/llvm-mingw-20250114-ucrt-x86_64.zip -o .build/llvm.zip
 tar.exe -xf .build/llvm.zip -C .build
-$env:UV_PYTHON_INSTALL_DIR="$pwd\.build\python"
-uv venv .build/.venv --python 3.12.11
-uv pip install --python .build/.venv/Scripts/python.exe pyinstaller==6.22.3 cmake==3.31.6 ninja==1.13.2
+.\setup-build.ps1
 .\native.ps1
 .\.build\.venv\Scripts\python.exe -m unittest -v
 .\package.ps1
 ```
 
-Packaging copies the EXE to the project root. The dist folder contains the executable alone. For source execution use `.\.build\.venv\Scripts\python.exe app.py`. Use the source script with `--server` for a printed browser URL without the launcher.
+The PowerShell scripts resolve project paths from their own directory. After moving a checkout with its `.build` directory, run `setup-build.ps1` to refresh Python's generated Windows paths, then `native.ps1` to rebuild the CMake cache. Setup prefers `.build/uv.exe` when present. With Python and packages cached, set `$env:UV_OFFLINE='1'` for offline setup.
+
+Packaging writes `dist/BitNet-Backgammon.exe` and copies it to the project root. Use `package.ps1 -DistOnly` to keep the existing root executable. The installed game always reads weights and player databases beside its executable. For source execution use `.\.build\.venv\Scripts\python.exe app.py`. Use the source script with `--server` for a printed browser URL without the launcher.
 
 ## Integration test
 
