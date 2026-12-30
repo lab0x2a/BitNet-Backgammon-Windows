@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BitNet Backgammon</title>
+<title>BitNet Backgammon 1.0.1</title>
 <style>
 *{box-sizing:border-box}body{background:#0d2223;color:#f9efd9;margin:0;font:15px/1.45 "Segoe UI",sans-serif}
 main{max-width:1290px;margin:auto;padding:20px 3vw}header,.row,form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -30,9 +30,11 @@ dialog::backdrop{background:#071819cc;backdrop-filter:blur(5px)}
 input[type=checkbox]{accent-color:#f4b174}
 #autoLabel{white-space:nowrap}#result{color:#f4b174}#matchForm{display:grid;gap:14px}
 #length,#newLength{width:100%;margin-top:5px}
+.donate{display:inline-flex;align-items:center;gap:6px;color:#f4b174;text-decoration:none;border:1px solid #ac754c;border-radius:20px;padding:5px 13px;font-weight:600;font-size:14px}
+.donate:hover,.donate:focus-visible{background:#f4b174;color:#102b29}
 </style>
 <main>
-<header><h1><i>BitNet</i> Backgammon</h1><div class="row"><small>● LOCAL CPU</small><button id="replay">Replay</button><button id="profile">Player</button></div></header>
+<header><div class="row"><h1><i>BitNet</i> Backgammon</h1><a class="donate" href="https://pay.bluevine.com/p/c60537a3c37945e6be9db4e75316ccbb/pay/" target="_blank" rel="noopener noreferrer" title="Open Bluevine in a new tab"><span aria-hidden="true">♡</span> Donate</a></div><div class="row"><small>● LOCAL CPU</small><button id="replay">Replay</button><button id="profile">Player</button></div></header>
 <div class="layout"><section>
 <div class="row between"><span>● &nbsp; BitNet &nbsp; <span class="sub" id="black"></span></span><small id="counter"></small></div>
 <svg viewBox="0 0 860 600" id="board" aria-label="Backgammon board"></svg>
