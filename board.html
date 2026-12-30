@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BitNet Backgammon 1.0.2</title>
+<title>BitNet Backgammon 1.0.3</title>
 <style>
 *{box-sizing:border-box}body{background:#0d2223;color:#f9efd9;margin:0;font:15px/1.45 "Segoe UI",sans-serif}
 main{max-width:1290px;margin:auto;padding:20px 3vw}header,.row,form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -49,7 +49,7 @@ input[type=checkbox]{accent-color:#f4b174}
 <div id="last"></div><div id="metrics" class="sub"></div></div>
 <div class="panel"><div class="row between"><h2>Table talk</h2><label><input type="checkbox" id="banter"> Taunts</label></div>
 <div id="messages" aria-live="polite"></div><form id="chat"><input id="message" placeholder="Ask BitNet…" maxlength="180" required><button>Send</button></form></div>
-<div class="panel"><small id="mode"></small><p class="sub">White moves from 24 to 1. Click a checker, then its destination. Right-click the board to take back a step before submitting.</p>
+<div class="panel"><small id="mode"></small><p class="sub">White moves from 24 to 1. Click a checker, then anywhere on its destination, including the stack. Right-click the board to take back a step before submitting.</p>
 <button id="forget">Reset experience</button></div>
 </aside></div>
 <dialog id="welcome"><form id="login"><small>LOCAL PLAYER</small><h2>Take a seat</h2>
@@ -107,12 +107,11 @@ function completedTurn(){
  // Commit only a full path, using the first legal ID for that exact path.
  return pool().find(([m])=>m.length===prefix.length)?.[1]??null
 }
-function choose(n,checker=false){
+function choose(n){
  if(busy||frames||state.side!==1||state.winner)return
  const options=pool().map(([m])=>m[prefix.length]).filter(Boolean)
- if(checker&&source!==null&&options.some(([a])=>a===n)){
-  source=source===n?null:n
- }else if(source!==null&&options.some(([a,b])=>a===source&&b===n)){
+ // A playable point may also be a legal landing. Landing always wins.
+ if(source!==null&&options.some(([a,b])=>a===source&&b===n)){
   prefix.push([source,n]);source=null
  }else if(source!==n&&options.some(([a])=>a===n))source=n
  else if(source===null&&prefix.length&&prefix.at(-1)[1]===n)prefix.pop()
@@ -138,14 +137,13 @@ function draw(s,animating=false,lifted=0){
  const dir=top?1:-1, y=top?29:571, total=Math.abs(count),light=count>0
  const active=targets.has(n)||sources.has(n)||path.at(-1)?.[1]===n
  svg+='<g data-p="'+n+'" '+(active?'role="button" tabindex="0" aria-label="'+(n===25?'Bar':n)+'"':'')+'>'
- svg+='<rect x="'+(x-26)+'" y="'+(top?30:325)+'" width="52" height="245" fill="transparent"/>'
+ const width=bar?54:60
+ svg+='<rect x="'+(x-width/2)+'" y="'+(top?0:325)+'" width="'+width+'" height="275" fill="transparent"/>'
  if(!bar){svg+='<path d="M'+(x-29)+' '+y+'h58l-29 '+dir*223+'Z" fill="'+(n%2?'#e7bc86':'#ae5338')+'"/>';svg+=txt(x,top?21:592,n)}
  for(let j=0;j<Math.min(total,5);j++){
  let cy=y+dir*(26+j*46)
- svg+='<g data-checker="">'
  svg+='<circle cx="'+x+'" cy="'+(cy+3)+'" r="23" fill="#06161290"/><circle cx="'+x+'" cy="'+cy+'" r="23" fill="url(#'+(light?'w':'k')+')" stroke="'+(light?'#fff2d8':'#0a1314')+'" stroke-width="2"/><circle cx="'+x+'" cy="'+cy+'" r="17" fill="none" stroke="'+(light?'#b9a886':'#536162')+'"/>'
  if(j===4&&total>5)svg+=txt(x,cy+6,total,light?'#28231e':'white')
- svg+='</g>'
  }
  if(targets.has(n)||n===source)svg+='<rect class="target" x="'+(x-26)+'" y="'+(top?31:325)+'" width="52" height="244" rx="9" fill="none" stroke="'+(n===source?'white':'#ffdb66')+'" stroke-width="3"/>'
  svg+='</g>'
@@ -234,7 +232,7 @@ function render(){
  $('autoLabel').hidden=!!frames||!!s.winner
  $('play').textContent=s.winner?(match.finished?'New match':'Next game'):s.side===-1?'Retry BitNet':pass?'Pass turn':'Play turn'
  $('play').disabled=!s.winner&&s.side===1&&!ready
- $('hint').textContent=frames?'Viewing history. Your live turn is unchanged.':s.winner||s.side===-1?'':pass?'No legal moves. Pass to BitNet.':ready?'Turn complete. Click Play turn to confirm.':source!==null?'Click a highlighted point or its number to move. Click another playable checker to switch.':prefix.length?'Select your next checker.':'Select a highlighted checker.'
+ $('hint').textContent=frames?'Viewing history. Your live turn is unchanged.':s.winner||s.side===-1?'':pass?'No legal moves. Pass to BitNet.':ready?'Turn complete. Click Play turn to confirm.':source!==null?'Click anywhere on a highlighted destination, including its checkers. Click empty space between the rows to deselect.':prefix.length?'Select your next checker.':'Select a highlighted checker.'
  let [a,b,c,d]=state.score
  $('match').textContent='MATCH POINTS · GAME '+match.number+' OF '+match.length
  $('score').textContent='You '+match.white+' – '+match.black+' BitNet'
@@ -248,7 +246,7 @@ function render(){
  $('messages').scrollTop=$('messages').scrollHeight
  $('message').disabled=$('chat').querySelector('button').disabled=!!frames
 }
-$('board').onclick=e=>{let g=e.target.closest('[data-p]');choose(g?+g.dataset.p:null,!!e.target.closest('[data-checker]'))}
+$('board').onclick=e=>{let g=e.target.closest('[data-p]');choose(g?+g.dataset.p:null)}
 $('board').onkeydown=e=>{if(e.key==='Enter')$('board').onclick(e)}
 $('board').oncontextmenu=e=>{
  if(busy||frames||state.side!==1||state.winner)return

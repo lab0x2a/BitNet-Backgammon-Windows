@@ -57,8 +57,6 @@ test('invalid clicks clear selection, other legal sources switch, auto waits for
   const {elements,run}=table([[[2,1,1],[1,0,2]],[[1,0,2],[2,1,1]]])
   run('choose(1);choose(2)')
   assert.equal(run('source'),2)
-  run('choose(1,true)')
-  assert.equal(run('source'),1)
   assert.equal(run('prefix.length'),0)
   run('choose(19)')
   assert.equal(run('source'),null)
@@ -72,6 +70,23 @@ test('invalid clicks clear selection, other legal sources switch, auto waits for
   assert.equal(run('submissions.length'),1)
   assert.equal(run('submissions[0]'),0)
 })
+test('8 to a full point 6 lands even when the stack is also playable',()=>{
+  const {elements,run}=table([[[8,6,2],[6,3,3]],[[6,3,3],[8,6,2]]])
+  run('state.board=Array(26).fill(0);state.board[8]=4;state.board[6]=6;state.dice=[3,2];render()')
+  const click=n=>elements.board.onclick({target:{closest:selector=>
+    selector==='[data-p]'?{dataset:{p:String(n)}}:{}}})
+  click(8)
+  click(6)
+  assert.equal(run('source'),null)
+  assert.equal(run('JSON.stringify(prefix)'),'[[8,6]]')
+  assert.match(elements.board.innerHTML,/data-p="6"[^>]*><rect x="428" y="325" width="60" height="275"/)
+  assert.match(elements.board.innerHTML,/>7<\/text>/)
+  click(6)
+  click(3)
+  assert.equal(run('completedTurn()'),0)
+  assert.equal(elements.play.disabled,false)
+})
+
 test('a unique forced move still requires completion, a pass does not',()=>{
   const {elements,run}=table([[[2,0,2]]])
   assert.equal(elements.play.disabled,true)
