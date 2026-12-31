@@ -2,17 +2,19 @@
 
 Play backgammon against Microsoft BitNet b1.58 2B4T on your Windows CPU. The game, opponent and table talk run locally. No account, cloud API, GPU or separate Python installation is required.
 
-**New in v1.0.3** — Click anywhere on a legal destination, including a stack of checkers or its count. This release also includes the v1.0.2 chat fixes. You can type while BitNet thinks, and short replies no longer trigger a false repetition error.
+**New in v1.1.4** — Use **End match** to start over with a different format or target. Confirm to start a fresh match, or cancel to keep your position. Completed games stay in your history.
+
+This release includes [BitNet Backgammon Core v0.1.2](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.1.2). Choose a fixed number of games or race to a points target. The scoreboard shows the game count or the points each player still needs.
 
 **Upgrading from an earlier version?** Quit the launcher and back up your player databases. Replace only **BitNet-Backgammon.exe** in the same folder. Keep your existing **weights.dat** and player profiles.
 
-## Download for Windows · published v1.0.3
+## Download for Windows · v1.1.4
 
-[**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.0.3/BitNet-Backgammon.exe) · 15 MB
+[**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.1.4/BitNet-Backgammon.exe) · 15.4 MB
 
-[**Download weights.dat**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.0.3/weights.dat) · 1.19 GB
+[**Download weights.dat**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.1.4/weights.dat) · 1.19 GB
 
-[Version 1.0.3 release notes and license](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/tag/v1.0.3)
+[Version 1.1.4 release notes and license](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/tag/v1.1.4)
 
 **Requirements** — Windows 11 x64, an Intel or AMD CPU with AVX2, FMA, F16C and BMI2, at least 2 GB of free disk space and several GB of available RAM. The desktop table uses Microsoft Edge in app mode. You can also use a modern default browser.
 
@@ -37,7 +39,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\BitNet-Backgammon.exe, .\weights.d
 
 | File | SHA-256 |
 | --- | --- |
-| BitNet-Backgammon.exe | `f86b7c844b9e618501beaeedc3bd49e2321e58c8f052ce1f678b768fa86ec08e` |
+| BitNet-Backgammon.exe | `3a6cd70205bad8a960bedbc0d33ffe9e0b2219be27866e95a5b05162e8cc04ac` |
 | weights.dat | `4221b252fdd5fd25e15847adfeb5ee88886506ba50b8a34548374492884c2162` |
 
 </details>
@@ -45,7 +47,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\BitNet-Backgammon.exe, .\weights.d
 ## Play your first match
 
 1. Enter a new name or select a saved player. The first use creates `name.db` beside the executable. Use one instance per folder and one active table. To transfer or back up profiles, quit first, then copy the database files. A synced folder such as OneDrive may upload files independently of the application.
-2. In v1.1.2 choose **Games per match** or **Points per match** and a positive whole-number target. The default is 3 games. An existing match resumes with its saved format and target. **Next game** continues the match and **New match** lets you change settings after the last game.
+2. For a new player, choose **Games per match** or **Points per match** and a positive whole-number target. The default is 3 games. An existing match resumes with its saved format and target. **Next game** continues the match and **New match** lets you change settings after the last game.
 3. White moves from 24 to 1. Opening ties are rerolled and the higher roller uses both dice. Select a highlighted checker, then a highlighted point, point number or the lower **OFF** tray. Clicking an invalid destination clears the selection. The whole destination is clickable, including stacked checkers and the count. A legal landing always takes priority. Clicking a playable point outside the destinations switches your selection. Click the gap between the rows to deselect. Right-click the board to cancel a selection or reverse an unsubmitted step.
 4. **Play turn** enables once every required step is complete. **Auto Play** submits the completed turn immediately and passes when blocked. It never chooses a checker for you. The dice animation shows the engine's OS-generated roll. Black's checkers move in sequence, including bar entries, hits and bear-offs. The browser's reduced-motion setting skips animations.
 5. Drag **History** or use its arrows to inspect this game. Move to the right end or click **Back to game** to resume with unsubmitted moves intact. **Replay** opens the last completed game.
@@ -63,7 +65,7 @@ The winner earns points based on the losing side's position when the last checke
 | Gammon | 2 | None borne off, none on the bar or in the winner's home board |
 | Backgammon | 3 | None borne off and at least one on the bar or in the winner's home board |
 
-**Games per match** accepts even and odd game counts. Play every scheduled game. The higher total wins and equal points produce a draw. **Points per match** ends when either side reaches or exceeds the target. A gammon or backgammon counts in full, even if it takes the winner past the target. There is no doubling cube. Back up profiles before upgrading. Older matches retain their game count when opened in v1.1.2. Use v1.1.2 or later for points matches because earlier versions interpret the target as a game count. The app replays finished games to calculate historical points and preserves pending rolls.
+**Games per match** accepts even and odd game counts. Play every scheduled game. The higher total wins and equal points produce a draw. **Points per match** ends when either side reaches or exceeds the target. A gammon or backgammon counts in full, even if it takes the winner past the target. There is no doubling cube. Back up profiles before upgrading. Older matches retain their game count when opened in v1.1.4. Use v1.1.2 or later for points matches because earlier versions interpret the target as a game count. The app replays finished games to calculate historical points and preserves pending rolls.
 
 ## Experiments
 
@@ -79,7 +81,7 @@ The game record shows mean milliseconds per move-selection call and invalid coun
 
 ## Implementation
 
-- Windows v1.1.2 uses [BitNet Backgammon Core v0.1.2](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.1.2) for rules, decisions, chat prompts, match scoring, experience, replay and SQLite. In v1.1.1 the duplicate Windows rules, database and prompt implementations were removed. The unmodified standalone `bitnet_backgammon_core.py` includes its GPLv3 license. Packaging verifies SHA-256 `e31a28cda2cb2c8da09fa4d98cf2967a5c9b6334915c1762cb4071840dd847c2`. No separate installation, server or network access is needed for Core.
+- Windows v1.1.4 uses [BitNet Backgammon Core v0.1.2](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.1.2) for rules, decisions, chat prompts, match scoring, experience, replay and SQLite. The unmodified standalone `bitnet_backgammon_core.py` includes its GPLv3 license. Packaging verifies SHA-256 `e31a28cda2cb2c8da09fa4d98cf2967a5c9b6334915c1762cb4071840dd847c2`. No separate installation, server or network access is needed for Core.
 - Core generates legal paths in both orders and takes the maximum usable dice, with higher-die priority for a single play. Signed counts represent 24 points plus two bars. There is no positional evaluator.
 - `inference.py` and `bridge.cpp` use bitnet.cpp CPU logits. The bridge supplies the missing Llama 3 pre-tokenizer metadata in memory and uses the [Microsoft tokenizer's User and Assistant roles and end-of-turn separator](https://huggingface.co/microsoft/bitnet-b1.58-2B-4T/blob/main/tokenizer_config.json). Text generation uses temperature, top-k, top-p and repetition penalties. Only move selection masks tokens to legal IDs.
 - Each decision presents up to 26 complete sequences at once. Larger sets are partitioned by legal step prefixes chosen by BitNet until a complete-turn menu fits. No branches are pruned by strength. Choice order follows generation order and letter bias is possible. Invalid replies get two corrective retries and then an explicit failure. A runtime error stops selection immediately. Retry preserves the roll. A forced pass is a rules action.
