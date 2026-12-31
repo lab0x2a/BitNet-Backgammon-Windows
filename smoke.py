@@ -3,16 +3,17 @@ import random
 import tempfile
 from pathlib import Path
 
-from bitnet_backgammon_core import SQLiteStore, Table
+from bitnet_backgammon_core import Table
+from game import PlayerStore
 import inference as ai
 
 
 def run(folder):
     native = ai.Native(ai.weights(folder,print))
     with tempfile.TemporaryDirectory() as tmp:
-        store = SQLiteStore(Path(tmp)/'Test.db')
+        store = PlayerStore(Path(tmp)/'Test.db')
         try:
-            table = Table(store, native, ai.MODEL, enabled=False)
+            table = Table(store, native, ai.MODEL, experience_enabled=False, training_enabled=False)
             rng = random.Random(45)
             for ply in range(500):
                 state = table.state

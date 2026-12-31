@@ -6,6 +6,11 @@ from bitnet_backgammon_core import SQLiteStore, Table
 from inference import MODEL
 
 
+class PlayerStore(SQLiteStore):
+    """Keep local experience retrieval independent of training contributions."""
+    supports_training = False
+
+
 def profile_path(folder, name):
     if not re.fullmatch(r'[\w-][\w -]{0,31}', name) or name.upper() in {
             'CON','PRN','AUX','NUL',*(f'{s}{i}' for s in ('COM','LPT') for i in range(10))}:
@@ -28,10 +33,10 @@ class Session:
             self.store = self.table = None
 
     def open(self, name, enabled, length=1, match_mode='games'):
-        store = SQLiteStore(profile_path(self.folder, name))
+        store = PlayerStore(profile_path(self.folder, name))
         try:
-            table = Table(store, self.generate, MODEL, enabled=enabled, length=length,
-                          match_mode=match_mode)
+            table = Table(store, self.generate, MODEL, experience_enabled=enabled,
+                          training_enabled=False, length=length, match_mode=match_mode)
         except Exception:
             store.close()
             raise
@@ -62,10 +67,12 @@ class Session:
             # Start a separate match. Core excludes unfinished games from scores and experience.
             if self.table.h.match(self.table.game)['finished']:
                 raise ValueError('Match already finished')
-            self.table.h.start(MODEL,enabled,data['length'],match_mode=match_mode)
+            self.table.h.start(MODEL,enabled,data['length'],match_mode=match_mode,
+                               training_enabled=False)
             self.table.resume()
         elif action=='new':
-            self.table.new(enabled=enabled,length=data.get('length',1),match_mode=match_mode)
+            self.table.new(experience_enabled=enabled,training_enabled=False,
+                           length=data.get('length',1),match_mode=match_mode)
         elif action=='replay':
             return dict(frames=self.table.replay())
         else:

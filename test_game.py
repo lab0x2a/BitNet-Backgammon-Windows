@@ -196,6 +196,31 @@ class Local(unittest.TestCase):
                 ai.weights(self.root,print)
             self.assertEqual(get.call_count,2)
 
+    def test_experience_does_not_enable_training(self):
+        from bitnet_backgammon_core import export_training
+        session=Session(self.root,lambda prompt,count:'A')
+        self.addCleanup(session.close)
+        request=session.request
+        with patch('bitnet_backgammon_core.roll',return_value=(1,6)):
+            first=request(dict(action='open',name='Test',enabled=True,training_enabled=True))
+            self.assertTrue(first['experience_enabled'])
+            self.assertFalse(first['training_enabled'])
+            played=request(dict(action='play',version=first['version']))
+        self.assertEqual(session.store.db.execute('SELECT used FROM retrievals').fetchall()[0][0],0)
+        resumed=request(dict(action='open',name='Test',training_enabled=True))
+        self.assertEqual(resumed['version'],played['version'])
+        self.assertFalse(resumed['training_enabled'])
+        fresh=request(dict(action='endMatch',version=resumed['version'],length=1,
+                           training_enabled=True,enabled=False))
+        self.assertFalse(fresh['experience_enabled'])
+        self.assertFalse(fresh['training_enabled'])
+        self.assertFalse(session.store.db.execute(
+            'SELECT 1 FROM games WHERE training_enabled=1').fetchone())
+        with self.assertRaises(TypeError):
+            export_training(session.store,io.StringIO(),model=ai.MODEL,generation=0)
+        with self.assertRaisesRegex(ValueError,'Unknown action'):
+            request(dict(action='export_training',version=fresh['version']))
+
     def test_fixed_dice_replay_restart_and_reset(self):
         session=Session(self.root,lambda prompt,count:'A')
         self.assertFalse(session.request({'action':'profiles'})['profiles'])
@@ -310,6 +335,7 @@ class Local(unittest.TestCase):
                 self.assertEqual(t.table.h.match(t.table.game),dict(mode='games',number=i,length=3,white=points[1],
                                  black=points[-1],finished=i==3))
                 new=t.request(dict(action='new',version=t.version(),length=5,enabled=True))
+                self.assertFalse(new['training_enabled'])
                 self.assertEqual(new['match']['length'],3 if i<3 else 5)
                 self.assertEqual(bool(new['enabled']),i==3)
             self.assertEqual(new['match']['white']+new['match']['black'],0)
