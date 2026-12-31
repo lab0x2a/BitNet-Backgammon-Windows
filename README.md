@@ -65,7 +65,7 @@ The winner earns points based on the losing side's position when the last checke
 
 ## Experiments
 
-Experience mode is fixed for a match. The scoreboard shows match points and cumulative human and BitNet points separately for each mode. Replay validates each saved sequence and uses the original dice without inference.
+Experience mode is fixed for a match. The Windows v1.1.3 scoreboard shows the current score and either the scheduled game count or the points target. In points matches it also shows how many points each side still needs. Experience totals remain in the local history. Replay validates each saved sequence and uses the original dice without inference.
 
 When enabled, up to two of the closest matching past black positions with the same dice and model are included with their actual moves and final outcomes. The search uses absolute checker-count differences across the latest 2,000 eligible black turns. Both modes record results. Disabled games do not read experience. Reset excludes all games through the current game from future retrieval and keeps scores and history. The weights never change. Improvement is an experimental question.
 

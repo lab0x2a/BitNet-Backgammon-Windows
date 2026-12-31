@@ -16,13 +16,13 @@ function table(moves){
 }
 test('match dialogs and scoreboard distinguish a points target from a game count',()=>{
   const {elements,run}=table([[]])
-  assert.equal(elements.match.textContent,'MATCH POINTS · GAME 1 OF 3')
+  assert.equal(elements.match.textContent,'GAME 1 OF 3')
   run("let sent;run=(action,data)=>{sent={action,...data}};$('matchMode').value='points';$('length').valueAsNumber=4")
   elements.login.onsubmit({preventDefault(){}})
   assert.equal(run('sent.match_mode'),'points')
   assert.equal(run('sent.length'),4)
   run("Object.assign(state.match,{mode:'points',length:4,number:5});state.winner=1;render()")
-  assert.equal(elements.match.textContent,'FIRST TO 4 POINTS · GAME 5')
+  assert.equal(elements.match.textContent,'FIRST TO 4 POINTS')
   assert.equal(elements.play.textContent,'Next game')
   run('state.match.finished=true;render();submitTurn()')
   assert.equal(elements.newMode.value,'points')
@@ -32,6 +32,33 @@ test('match dialogs and scoreboard distinguish a points target from a game count
   elements.matchForm.onsubmit({preventDefault(){}})
   assert.equal(run('sent.match_mode'),'games')
   assert.equal(run('sent.length'),2)
+})
+
+test('same score distinguishes fixed games from points still needed',()=>{
+  const {elements,run}=table([[]])
+  run("Object.assign(state.match,{mode:'games',number:2,white:5,black:0,finished:false});render()")
+  assert.equal(elements.match.textContent,'GAME 2 OF 3')
+  assert.equal(elements.needed.hidden,true)
+  assert.equal(elements.modes,undefined)
+  run("Object.assign(state.match,{mode:'points',length:7});render()")
+  assert.equal(elements.match.textContent,'FIRST TO 7 POINTS')
+  assert.equal(elements.needed.textContent,'Points needed · You 2 · BitNet 7')
+  assert.equal(elements.needed.hidden,false)
+  run("Object.assign(state.match,{white:8,finished:true});render()")
+  assert.equal(elements.needed.hidden,true)
+  assert.equal(elements.needed.textContent,'')
+})
+test('saved player settings cannot be mistaken for new match options',()=>{
+  const {elements,run}=table([[]])
+  elements.profiles.options=[{value:''},{value:'Matt'}]
+  elements.profiles.value='Matt'
+  elements.profiles.onchange()
+  assert.equal(elements.startSettings.hidden,true)
+  assert.equal(elements.startSettings.disabled,true)
+  assert.equal(elements.resumeNote.hidden,false)
+  run("$('player').value='New';updateProfile()")
+  assert.equal(elements.startSettings.hidden,false)
+  assert.equal(elements.startSettings.disabled,false)
 })
 
 test('typing while thinking keeps the draft and blocks Send and Enter',async()=>{

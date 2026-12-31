@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BitNet Backgammon 1.1.2</title>
+<title>BitNet Backgammon 1.1.3</title>
 <style>
 *{box-sizing:border-box}body{background:#0d2223;color:#f9efd9;margin:0;font:15px/1.45 "Segoe UI",sans-serif}
 main{max-width:1290px;margin:auto;padding:20px 3vw}header,.row,form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -47,7 +47,7 @@ input[type=checkbox]{accent-color:#f4b174}
 <div id="hint" class="sub" aria-live="polite"></div>
 <p id="error" role="alert"></p>
 </section><aside>
-<div class="panel"><small id="match"></small><h2 id="score"></h2><div id="result" aria-live="polite"></div><div id="modes" class="sub"></div><hr>
+<div class="panel"><small id="match"></small><h2 id="score"></h2><div id="result" aria-live="polite"></div><div id="needed" class="sub" hidden></div><hr>
 <div id="last"></div><div id="metrics" class="sub"></div></div>
 <div class="panel"><div class="row between"><h2>Table talk</h2><label><input type="checkbox" id="banter"> Taunts</label></div>
 <div id="messages" aria-live="polite"></div><form id="chat"><input id="message" placeholder="Ask BitNet…" maxlength="180" required><button>Send</button></form></div>
@@ -56,12 +56,15 @@ input[type=checkbox]{accent-color:#f4b174}
 </aside></div>
 <dialog id="welcome"><form id="login"><small>LOCAL PLAYER</small><h2>Take a seat</h2>
 <select id="profiles" aria-label="Saved players"></select><input id="player" placeholder="Player name" maxlength="32" required>
+<fieldset id="startSettings" style="margin:0;padding:0;border:0;display:grid;gap:14px;min-width:0">
 <div class="match-settings">
 <label>Match format<select id="matchMode"><option value="games">Games per match</option><option value="points">Points per match</option></select></label>
 <label>Target<input id="length" type="number" min="1" max="9007199254740991" step="1" value="3" required></label>
 </div>
-<span class="sub">Play a fixed number of games or race to a points target. Saved matches keep their format and target.</span>
+<span class="sub">Play a fixed number of games or race to a points target.</span>
 <label><input type="checkbox" id="enabled" checked> Use experience for new games</label>
+</fieldset>
+<span id="resumeNote" class="sub" hidden>Resuming your saved match. Choose a different format or target when you start a new match.</span>
 <button class="primary">Play or resume</button><div id="loginError"></div></form></dialog>
 <dialog id="newMatch"><form id="matchForm"><h2>New match</h2>
 <div class="match-settings">
@@ -103,9 +106,17 @@ async function run(action,data={}){
 async function login(){
  if(busy)return
  const {profiles}=await api('profiles');$('profiles').replaceChildren(new Option('New player',''),...profiles.map(x=>new Option(x,x)))
- $('player').value='';$('welcome').showModal()
+ $('player').value='';updateProfile();$('welcome').showModal()
 }
-$('profiles').onchange=()=>$('player').value=$('profiles').value
+function updateProfile(){
+ const name=$('player').value.trim().toLowerCase()
+ const saved=[...$('profiles').options].find(o=>o.value&&o.value.toLowerCase()===name)
+ $('profiles').value=saved?.value||''
+ $('startSettings').disabled=$('startSettings').hidden=!!saved
+ $('resumeNote').hidden=!saved
+}
+$('profiles').onchange=()=>{$('player').value=$('profiles').value;updateProfile()}
+$('player').oninput=updateProfile
 $('welcome').oncancel=e=>{if(!state)e.preventDefault()}
 $('login').onsubmit=e=>{e.preventDefault();run('open',{name:$('player').value,enabled:$('enabled').checked,match_mode:$('matchMode').value,length:$('length').valueAsNumber})}
 $('profile').onclick=login
@@ -241,14 +252,16 @@ function render(){
  $('play').textContent=s.winner?(match.finished?'New match':'Next game'):s.side===-1?'Retry BitNet':pass?'Pass turn':'Play turn'
  $('play').disabled=!s.winner&&s.side===1&&!ready
  $('hint').textContent=frames?'Viewing history. Your live turn is unchanged.':s.winner||s.side===-1?'':pass?'No legal moves. Pass to BitNet.':ready?'Turn complete. Click Play turn to confirm.':source!==null?'Click anywhere on a highlighted destination, including its checkers. Click empty space between the rows to deselect.':prefix.length?'Select your next checker.':'Select a highlighted checker.'
- let [a,b,c,d]=state.score
- $('match').textContent=match.mode==='points'
-  ?'FIRST TO '+match.length+(match.length===1?' POINT':' POINTS')+' · GAME '+match.number
-  :'MATCH POINTS · GAME '+match.number+' OF '+match.length
+ const pointsMatch=match.mode==='points'
+ $('match').textContent=pointsMatch
+  ?'FIRST TO '+match.length+(match.length===1?' POINT':' POINTS')
+  :'GAME '+match.number+' OF '+match.length
  $('score').textContent='You '+match.white+' – '+match.black+' BitNet'
  const result=match.white===match.black?'Match drawn':match.white>match.black?'You won the match':'BitNet won the match'
  $('result').textContent=state.winner?['','Single · 1 point','Gammon · 2 points','Backgammon · 3 points'][state.points]+(match.finished?' · '+result:''):''
- $('modes').textContent='All points · Experience on '+c+'–'+d+' / off '+a+'–'+b
+ const needed=$('needed')
+ needed.hidden=!pointsMatch||match.finished
+ needed.textContent=needed.hidden?'':'Points needed · You '+(match.length-match.white)+' · BitNet '+(match.length-match.black)
  $('mode').textContent='EXPERIENCE '+(state.enabled?'ON':'OFF')
  $('metrics').textContent=state.calls+' move calls · '+state.latency+' ms avg · '+state.invalid+' invalid'
  $('messages').replaceChildren()
