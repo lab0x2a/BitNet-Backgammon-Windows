@@ -58,6 +58,12 @@ class Session:
             self.table.chat(data['message'])
         elif action=='forget':
             self.table.forget()
+        elif action=='endMatch':
+            # Start a separate match. Core excludes unfinished games from scores and experience.
+            if self.table.h.match(self.table.game)['finished']:
+                raise ValueError('Match already finished')
+            self.table.h.start(MODEL,enabled,data['length'],match_mode=match_mode)
+            self.table.resume()
         elif action=='new':
             self.table.new(enabled=enabled,length=data.get('length',1),match_mode=match_mode)
         elif action=='replay':

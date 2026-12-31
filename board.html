@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BitNet Backgammon 1.1.3</title>
+<title>BitNet Backgammon 1.1.4</title>
 <style>
 *{box-sizing:border-box}body{background:#0d2223;color:#f9efd9;margin:0;font:15px/1.45 "Segoe UI",sans-serif}
 main{max-width:1290px;margin:auto;padding:20px 3vw}header,.row,form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -28,7 +28,7 @@ dialog::backdrop{background:#071819cc;backdrop-filter:blur(5px)}
 #board g[data-p="0"] .target{pointer-events:all}
 #board g[role] text{pointer-events:all}
 input[type=checkbox]{accent-color:#f4b174}
-#autoLabel{white-space:nowrap}#result{color:#f4b174}#matchForm{display:grid;gap:14px}
+#autoLabel{white-space:nowrap}#result{color:#f4b174}#matchForm{display:grid;gap:14px}#endMatch{padding:4px 8px;font-size:13px}
 .match-settings{display:grid;grid-template-columns:minmax(0,2fr) minmax(80px,1fr);gap:10px}
 .match-settings select,.match-settings input{display:block;width:100%;margin-top:5px;color:#f9efd9}
 @media(max-width:400px){.match-settings{grid-template-columns:1fr}}
@@ -47,7 +47,7 @@ input[type=checkbox]{accent-color:#f4b174}
 <div id="hint" class="sub" aria-live="polite"></div>
 <p id="error" role="alert"></p>
 </section><aside>
-<div class="panel"><small id="match"></small><h2 id="score"></h2><div id="result" aria-live="polite"></div><div id="needed" class="sub" hidden></div><hr>
+<div class="panel"><div class="row between"><small id="match"></small><button id="endMatch" hidden>End match</button></div><h2 id="score"></h2><div id="result" aria-live="polite"></div><div id="needed" class="sub" hidden></div><hr>
 <div id="last"></div><div id="metrics" class="sub"></div></div>
 <div class="panel"><div class="row between"><h2>Table talk</h2><label><input type="checkbox" id="banter"> Taunts</label></div>
 <div id="messages" aria-live="polite"></div><form id="chat"><input id="message" placeholder="Ask BitNet…" maxlength="180" required><button>Send</button></form></div>
@@ -66,13 +66,14 @@ input[type=checkbox]{accent-color:#f4b174}
 </fieldset>
 <span id="resumeNote" class="sub" hidden>Resuming your saved match. Choose a different format or target when you start a new match.</span>
 <button class="primary">Play or resume</button><div id="loginError"></div></form></dialog>
-<dialog id="newMatch"><form id="matchForm"><h2>New match</h2>
+<dialog id="newMatch"><form id="matchForm"><h2 id="matchTitle">New match</h2>
+<div class="sub" id="endNote" hidden>Completed games stay in your history. An unfinished game earns no points. You won’t be able to resume this match.</div>
 <div class="match-settings">
 <label>Match format<select id="newMode"><option value="games">Games per match</option><option value="points">Points per match</option></select></label>
 <label>Target<input id="newLength" type="number" min="1" max="9007199254740991" step="1" value="3" required></label>
 </div>
 <label><input id="newEnabled" type="checkbox" checked> Use experience</label>
-<div class="row"><button class="primary">Start match</button><button type="button" id="cancelMatch">Cancel</button></div></form></dialog>
+<div class="row"><button id="startMatch" class="primary">Start match</button><button type="button" id="cancelMatch">Cancel</button></div></form></dialog>
 </main>
 <script>
 const $=id=>document.getElementById(id)
@@ -96,7 +97,7 @@ async function run(action,data={}){
   state=updated
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
    if(action==='play'&&previous.side===-1)await animateBlack(previous,updated.timeline.at(-1).steps)
-   if(!state.winner&&(action==='play'||action==='new'||action==='open'&&!state.ply))await rollDice()
+   if(!state.winner&&(action==='play'||action==='new'||action==='endMatch'||action==='open'&&!state.ply))await rollDice()
   }
   lock(false);render()
   if(!state.winner&&state.side===-1&&action!=='chat'&&action!=='forget')return run('play',{banter:$('banter').checked})
@@ -252,6 +253,7 @@ function render(){
  $('play').textContent=s.winner?(match.finished?'New match':'Next game'):s.side===-1?'Retry BitNet':pass?'Pass turn':'Play turn'
  $('play').disabled=!s.winner&&s.side===1&&!ready
  $('hint').textContent=frames?'Viewing history. Your live turn is unchanged.':s.winner||s.side===-1?'':pass?'No legal moves. Pass to BitNet.':ready?'Turn complete. Click Play turn to confirm.':source!==null?'Click anywhere on a highlighted destination, including its checkers. Click empty space between the rows to deselect.':prefix.length?'Select your next checker.':'Select a highlighted checker.'
+ $('endMatch').hidden=!!frames||!!match.finished
  const pointsMatch=match.mode==='points'
  $('match').textContent=pointsMatch
   ?'FIRST TO '+match.length+(match.length===1?' POINT':' POINTS')
@@ -280,6 +282,14 @@ $('board').oncontextmenu=e=>{
 function submitTurn(){
  if(!state.winner)return run('play',{choice:state.side===1?completedTurn():null,banter:$('banter').checked})
  if(!state.match.finished)return run('new')
+ showMatchForm()
+}
+function showMatchForm(){
+ if(busy||frames)return
+ const ending=!state.match.finished
+ $('matchTitle').textContent=ending?'End this match?':'New match'
+ $('endNote').hidden=!ending
+ $('startMatch').textContent=ending?'End and start new match':'Start match'
  $('newMode').value=state.match.mode
  $('newLength').value=state.match.length
  $('newEnabled').checked=state.enabled
@@ -287,11 +297,12 @@ function submitTurn(){
 }
 $('auto').onchange=autoPlay
 $('play').onclick=submitTurn
+$('endMatch').onclick=showMatchForm
 $('cancelMatch').onclick=()=>$('newMatch').close()
 $('matchForm').onsubmit=e=>{
  e.preventDefault()
  $('newMatch').close()
- run('new',{match_mode:$('newMode').value,length:$('newLength').valueAsNumber,enabled:$('newEnabled').checked})
+ run(state.match.finished?'new':'endMatch',{match_mode:$('newMode').value,length:$('newLength').valueAsNumber,enabled:$('newEnabled').checked})
 }
 $('chat').onsubmit=e=>{
  e.preventDefault()

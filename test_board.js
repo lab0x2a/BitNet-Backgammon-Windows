@@ -61,6 +61,28 @@ test('saved player settings cannot be mistaken for new match options',()=>{
   assert.equal(elements.startSettings.disabled,false)
 })
 
+test('end match requires confirmation and is hidden during history and after a match',()=>{
+  const {elements,run}=table([[[2,0,2]]])
+  run('let sent;run=(action,data)=>{sent={action,...data}};choose(2)')
+  assert.equal(elements.endMatch.hidden,false)
+  elements.endMatch.onclick()
+  assert.equal(elements.endNote.hidden,false)
+  elements.cancelMatch.onclick()
+  assert.equal(run('sent'),undefined)
+  assert.equal(run('source'),2)
+  elements.endMatch.onclick()
+  elements.newMode.value='points'
+  elements.newLength.valueAsNumber=7
+  elements.matchForm.onsubmit({preventDefault(){}})
+  assert.equal(run('sent.action'),'endMatch')
+  assert.equal(run('sent.match_mode'),'points')
+  assert.equal(run('sent.length'),7)
+  elements.prev.onclick()
+  assert.equal(elements.endMatch.hidden,true)
+  run('frames=null;state.match.finished=true;render()')
+  assert.equal(elements.endMatch.hidden,true)
+})
+
 test('typing while thinking keeps the draft and blocks Send and Enter',async()=>{
   const {elements,run}=table([[]])
   const submit=()=>elements.chat.onsubmit({preventDefault(){}})

@@ -51,6 +51,8 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\BitNet-Backgammon.exe, .\weights.d
 5. Drag **History** or use its arrows to inspect this game. Move to the right end or click **Back to game** to resume with unsubmitted moves intact. **Replay** opens the last completed game.
 6. **Table talk** uses free-form text generation for messages and optional taunts. BitNet gets recent dialogue, the latest game event and relevant match context. Hits, re-entry, doubles, passes, bearing off and wins can prompt an original line. The app limits taunt frequency. You can type while BitNet thinks. Send becomes available when it finishes. Direct replies can be short. If BitNet echoes a message, it gets a fresh prompt and a second echo is suppressed. No scripted response replaces a failed generation. Chat can be inaccurate and never controls the board.
 
+**End match** opens the next match settings. **Cancel** keeps your current position. **End and start new match** starts a fresh score and keeps completed games in your history. You cannot resume the old match. Unfinished games award no points and do not contribute to experience.
+
 ## Scoring
 
 The winner earns points based on the losing side's position when the last checker comes off. These are [undoubled backgammon scores](https://www.bkgm.com/rules.html).
@@ -65,7 +67,7 @@ The winner earns points based on the losing side's position when the last checke
 
 ## Experiments
 
-Experience mode is fixed for a match. The Windows v1.1.3 scoreboard shows the current score and either the scheduled game count or the points target. In points matches it also shows how many points each side still needs. Experience totals remain in the local history. Replay validates each saved sequence and uses the original dice without inference.
+Experience mode is fixed for a match. The Windows scoreboard shows the current score and either the scheduled game count or the points target. In points matches it also shows how many points each side still needs. Experience totals remain in the local history. Replay validates each saved sequence and uses the original dice without inference.
 
 When enabled, up to two of the closest matching past black positions with the same dice and model are included with their actual moves and final outcomes. The search uses absolute checker-count differences across the latest 2,000 eligible black turns. Both modes record results. Disabled games do not read experience. Reset excludes all games through the current game from future retrieval and keeps scores and history. The weights never change. Improvement is an experimental question.
 

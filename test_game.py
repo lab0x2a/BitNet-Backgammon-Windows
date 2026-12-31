@@ -256,6 +256,40 @@ class Local(unittest.TestCase):
             self.assertEqual(next_game['match']['length'],5)
             self.assertEqual(next_game['match']['number'],1)
 
+    def test_end_match_during_and_between_games(self):
+        session=Session(self.root,lambda prompt,count:'A')
+        self.addCleanup(session.close)
+        request=session.request
+        rng=random.Random(84)
+        with patch('bitnet_backgammon_core.randbelow',side_effect=rng.randrange):
+            request(dict(action='open',name='Test',length=3))
+            for _ in range(500):
+                if session.table.state['winner']:
+                    break
+                session.table.play(0 if session.table.state['side']==1 else None)
+            self.assertTrue(session.table.state['winner'])
+            previous=session.table.replay()
+            new=request(dict(action='endMatch',version=session.version(),
+                             match_mode='points',length=7,enabled=False))
+            self.assertEqual(new['match'],dict(mode='points',number=1,length=7,
+                                               white=0,black=0,finished=False))
+            self.assertFalse(new['enabled'])
+            version=new['version']
+            with self.assertRaises(ValueError):
+                request(dict(action='endMatch',version=version,length=0))
+            self.assertEqual(session.version(),version)
+            fresh=request(dict(action='endMatch',version=version,length=2))
+            with self.assertRaisesRegex(ValueError,'Table changed'):
+                request(dict(action='endMatch',version=version,length=2))
+            self.assertEqual(session.table.replay(),previous)
+            self.assertEqual(fresh['score'],new['score'])
+            row=session.store.db.execute('SELECT winner,points FROM games WHERE id=?',
+                                         (version[1],)).fetchone()
+            self.assertEqual(tuple(row),(None,0))
+            resumed=request(dict(action='open',name='Test'))
+            self.assertEqual(resumed['version'],fresh['version'])
+            self.assertEqual(resumed['match']['length'],2)
+
     def test_match_resume_and_next(self):
         t=Session(self.root,lambda prompt,count:'A')
         for bad in (0,-1,True,2.5,'3'):
