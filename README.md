@@ -4,17 +4,17 @@ Play backgammon against Microsoft BitNet b1.58 2B4T on your Windows CPU. The gam
 
 **Windows v1.2.0** uses local game history to summarize past outcomes when experience is enabled. The optional trainer is excluded. The Windows app does not export training data or change model weights.
 
-The v1.2.0 source includes [BitNet Backgammon Core v0.2.2](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.2.2). Choose a fixed number of games or race to a points target. The scoreboard shows the game count or the points each player still needs.
+The Windows executable includes [BitNet Backgammon Core v0.2.2](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.2.2). Choose a fixed number of games or race to a points target. The scoreboard shows the game count or the points each player still needs.
 
 **Upgrading from an earlier version?** Quit the launcher and back up your player databases. Replace only **BitNet-Backgammon.exe** in the same folder. Keep your existing **weights.dat** and player profiles.
 
-## Download for Windows · published v1.1.4
+## Download for Windows · v1.2.0
 
-[**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.1.4/BitNet-Backgammon.exe) · 15.4 MB
+[**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.2.0/BitNet-Backgammon.exe) · 15.4 MB
 
-[**Download weights.dat**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.1.4/weights.dat) · 1.19 GB
+[**Download weights.dat**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.2.0/weights.dat) · 1.19 GB
 
-[Version 1.1.4 release notes and license](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/tag/v1.1.4)
+[Version 1.2.0 release notes and license](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/tag/v1.2.0)
 
 **Requirements** — Windows 11 x64, an Intel or AMD CPU with AVX2, FMA, F16C and BMI2, at least 2 GB of free disk space and several GB of available RAM. The desktop table uses Microsoft Edge in app mode. You can also use a modern default browser.
 
@@ -39,7 +39,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\BitNet-Backgammon.exe, .\weights.d
 
 | File | SHA-256 |
 | --- | --- |
-| BitNet-Backgammon.exe | `3a6cd70205bad8a960bedbc0d33ffe9e0b2219be27866e95a5b05162e8cc04ac` |
+| BitNet-Backgammon.exe | `dd47e11139b3a9e6d725d1a23bb37d0871ced66d4a88b06679ed660ce1ded9f9` |
 | weights.dat | `4221b252fdd5fd25e15847adfeb5ee88886506ba50b8a34548374492884c2162` |
 
 </details>
@@ -65,7 +65,7 @@ The winner earns points based on the losing side's position when the last checke
 | Gammon | 2 | None borne off, none on the bar or in the winner's home board |
 | Backgammon | 3 | None borne off and at least one on the bar or in the winner's home board |
 
-**Games per match** accepts even and odd game counts. Play every scheduled game. The higher total wins and equal points produce a draw. **Points per match** ends when either side reaches or exceeds the target. A gammon or backgammon counts in full, even if it takes the winner past the target. There is no doubling cube. Back up profiles before upgrading. Older matches retain their game count when opened in v1.1.4. Use v1.1.2 or later for points matches because earlier versions interpret the target as a game count. The app replays finished games to calculate historical points and preserves pending rolls.
+**Games per match** accepts even and odd game counts. Play every scheduled game. The higher total wins and equal points produce a draw. **Points per match** ends when either side reaches or exceeds the target. A gammon or backgammon counts in full, even if it takes the winner past the target. There is no doubling cube. Back up profiles before upgrading. Saved matches retain their format, target and scores when opened in v1.2.0. Use v1.1.2 or later for points matches because earlier versions interpret the target as a game count. The app replays finished games to calculate historical points and preserves pending rolls.
 
 ## Experiments
 
