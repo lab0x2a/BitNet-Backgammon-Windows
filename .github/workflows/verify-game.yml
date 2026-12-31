@@ -1,0 +1,70 @@
+name: Verify packaged Windows game
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Windows release workflow run ID
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  attestations: read
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - name: Verify release origin and download the unchanged model
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:RUN_ID -notmatch '^[0-9]+$') { throw 'Invalid run ID' }
+          $run = gh api "repos/$env:GH_REPO/actions/runs/$env:RUN_ID" | ConvertFrom-Json
+          if ($run.path -ne '.github/workflows/windows.yml' -or $run.event -ne 'workflow_dispatch' -or
+              $run.head_branch -ne 'main' -or $run.conclusion -ne 'success') { throw 'Expected a successful main release build' }
+          $sign = gh api "repos/$env:GH_REPO/actions/runs/$env:RUN_ID/jobs" --jq '.jobs[] | select(.name=="sign") | .conclusion'
+          $artifact = switch ($sign) {
+            'success' { 'windows-signed' }
+            'skipped' { 'windows-unsigned' }
+            default { throw 'Unknown signing state' }
+          }
+          gh run download $env:RUN_ID -n $artifact
+          gh attestation verify BitNet-Backgammon.exe --repo $env:GH_REPO --source-digest $run.head_sha --signer-workflow "$env:GH_REPO/.github/workflows/windows.yml"
+          (Get-FileHash BitNet-Backgammon.exe).Hash
+          gh release download weights-v1 -p weights.dat
+          if ((Get-FileHash weights.dat).Hash -ne '4221b252fdd5fd25e15847adfeb5ee88886506ba50b8a34548374492884c2162') { throw 'Wrong model' }
+      - name: Play and replay a full CPU game
+        shell: pwsh
+        run: |
+          $game = Start-Process -FilePath .\BitNet-Backgammon.exe -ArgumentList '--test-game' -PassThru -Wait -WindowStyle Hidden
+          $result = Get-Content test-game.log -Tail 2
+          $result
+          if ($game.ExitCode -ne 0 -or $result[-1] -notmatch '^Verified winner -?1$') { throw 'Game or replay failed' }
+      - name: Check default desktop startup and loopback listener
+        shell: pwsh
+        run: |
+          $launcher = Start-Process -FilePath .\BitNet-Backgammon.exe -PassThru -WindowStyle Hidden
+          try {
+            foreach ($attempt in 1..30) {
+              Start-Sleep -Seconds 2
+              if ($launcher.HasExited) { throw 'Launcher exited' }
+              $ids = (Get-Process -Name BitNet-Backgammon).Id
+              $listeners = Get-NetTCPConnection -State Listen | Where-Object { $_.OwningProcess -in $ids }
+              if ($listeners) {
+                if ($listeners.LocalAddress -ne '127.0.0.1') { throw 'Expected loopback only' }
+                Write-Output 'Desktop started and local table is listening'
+                return
+              }
+            }
+            throw 'Desktop did not start the table'
+          } finally {
+            if (!$launcher.HasExited) { taskkill.exe /PID $launcher.Id /T /F }
+          }
