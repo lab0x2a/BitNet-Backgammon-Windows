@@ -1,15 +1,19 @@
 import hashlib
 import io
+import json
+import threading
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 import random
 import tempfile
 import unittest
 from unittest.mock import patch
 
-import engine as e
-import history
+from bitnet_backgammon_core import engine as e, Player
+import app
 import inference as ai
-from game import Table
+from game import Session
 
 
 def board(points):
@@ -24,7 +28,7 @@ class Chat(unittest.TestCase):
             self.assertEqual(count,0)
             self.prompts.append(prompt)
             return next(replies)
-        return ai.Player(generate,lambda *args:None).chat(
+        return Player(generate,lambda *args:None).chat(
             e.initial(),'Black 5/9 19/22',"don't be so sure",
             [('BitNet',"Looks like even the gods aren't on your side today.")])
 
@@ -43,7 +47,7 @@ class Chat(unittest.TestCase):
         def broken(*args):
             raise RuntimeError('decode failed')
         with self.assertRaisesRegex(RuntimeError,'decode failed'):
-            ai.Player(broken,lambda *args:None).chat(e.initial(),'','Hello')
+            Player(broken,lambda *args:None).chat(e.initial(),'','Hello')
 
 
 class Rules(unittest.TestCase):
@@ -61,7 +65,7 @@ class Rules(unittest.TestCase):
             prompts.append(prompt)
             self.assertEqual(count,0)
             return 'A tiny race!'
-        player=ai.Player(generate,lambda *args:None)
+        player=Player(generate,lambda *args:None)
         line=player.banter(before,state,[['You','Feeling lucky?']],set())
         self.assertEqual(line,'A tiny race!')
         self.assertIn('8 left',prompts[0])
@@ -78,7 +82,7 @@ class Rules(unittest.TestCase):
             e.points(e.initial(),1)
 
     def test_opening_ties(self):
-        with patch('engine.randbelow', side_effect=[2,2,0,5]):
+        with patch('bitnet_backgammon_core.randbelow', side_effect=[2,2,0,5]):
             self.assertEqual(e.roll(True),(1,6))
 
     def test_opening_counts(self):
@@ -123,6 +127,61 @@ class Local(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root=Path(tmp.name)
 
+    def test_http_requests_share_one_sqlite_owner(self):
+        # Each HTTP connection runs on a separate handler thread.
+        server=ThreadingHTTPServer(('127.0.0.1',0),app.Handler)
+        ready=threading.Event()
+        def post(**data):
+            client=HTTPConnection(*server.server_address,timeout=5)
+            try:
+                client.request('POST',server.key,json.dumps(data),{'Content-Type':'application/json'})
+                result=json.load(client.getresponse())
+                self.assertNotIn('error',result)
+                return result
+            finally:
+                client.close()
+        with patch.object(app,'ThreadingHTTPServer',return_value=server), \
+             patch.object(ai,'weights',return_value=None), \
+             patch.object(ai,'Native',return_value=lambda prompt,count:'A'), \
+             patch('bitnet_backgammon_core.roll',return_value=(6,1)):
+            thread=threading.Thread(target=app.serve,args=(self.root,
+                lambda msg:ready.set() if msg.startswith('http://') else None),daemon=True)
+            thread.start()
+            self.assertTrue(ready.wait(5))
+            try:
+                self.assertEqual(post(action='profiles')['profiles'],[])
+                first=post(action='open',name='Test')
+                second=post(action='play',choice=0,version=first['version'])
+                third=post(action='play',version=second['version'])
+                self.assertEqual(third['ply'],2)
+                self.assertEqual(post(action='open',name='Test')['board'],third['board'])
+            finally:
+                server.shutdown()
+                thread.join(5)
+            self.assertFalse(thread.is_alive())
+            self.assertIsNone(server.session.store)
+
+    def test_browser_contract(self):
+        session=Session(self.root,lambda prompt,count:'A' if count else 'Your move!')
+        self.addCleanup(session.close)
+        request=session.request
+        with patch('bitnet_backgammon_core.roll',return_value=(6,1)):
+            start=request(dict(action='open',name='Test',length=3))
+        current=request(dict(action='play',version=start['version'],choice=0))
+        self.assertEqual(current['version'],['Test',1,1])
+        self.assertEqual(current['moves'],[])
+        with self.assertRaisesRegex(ValueError,'Table changed'):
+            request(dict(action='play',version=start['version']))
+        with self.assertRaises(ValueError):
+            request(dict(action='open',name='Other',length=2))
+        version=current['version']
+        reply=request(dict(action='chat',version=version,message='Hello'))
+        self.assertEqual(reply['messages'][-1],['BitNet','Your move!'])
+        replay=request(dict(action='replay',version=version))
+        self.assertEqual(replay['frames'][-1]['board'],current['board'])
+        self.assertEqual(request(dict(action='forget',version=version))['ply'],1)
+        self.assertEqual(request(dict(action='play',version=version))['ply'],2)
+
     def test_verification(self):
         data=b'official fixture'
         with patch.multiple(ai,SIZE=len(data),SHA=hashlib.sha256(data).hexdigest()), patch(
@@ -138,97 +197,98 @@ class Local(unittest.TestCase):
             self.assertEqual(get.call_count,2)
 
     def test_fixed_dice_replay_restart_and_reset(self):
-        table=Table(self.root,lambda prompt,count:'A')
-        self.assertFalse(table.profiles())
+        session=Session(self.root,lambda prompt,count:'A')
+        self.assertFalse(session.request({'action':'profiles'})['profiles'])
         rng=random.Random(123)
-        with patch('engine.randbelow',side_effect=lambda n:rng.randrange(n)):
-            table.open('Test',False)
+        with patch('bitnet_backgammon_core.randbelow',side_effect=lambda n:rng.randrange(n)):
+            session.open('Test',False)
             frames=[]
             for _ in range(500):
-                frames.append(table.state)
-                if table.state['winner']:
+                frames.append(session.table.state)
+                if session.table.state['winner']:
                     break
-                table.play(0 if table.state['side']==1 else None,False)
-        self.assertIn(table.state['winner'],[-1,1])
-        table.h.db.close()
-        with patch('engine.roll',side_effect=AssertionError):
-            table.open('Test',True)
-            self.assertEqual(table.state,frames[-1])
+                session.table.play(0 if session.table.state['side']==1 else None,False)
+        self.assertIn(session.table.state['winner'],[-1,1])
+        session.close()
+        with patch('bitnet_backgammon_core.roll',side_effect=AssertionError):
+            session.open('Test',True)
+            self.assertEqual(session.table.state,frames[-1])
             self.assertEqual([dict(f,winner=f.get('winner')) for f in frames],
                 [{k:v for k,v in dict(f,winner=f.get('winner')).items() if k!='play'}
-                 for f in table.h.frames(table.game)])
-        h=table.h
-        self.addCleanup(h.db.close)
-        self.assertEqual(sum(h.stats(1)['score'][:2]),e.points(table.state['board'],table.state['winner']))
+                 for f in session.table.h.frames(session.table.game)])
+        h=session.table.h
+        self.addCleanup(session.close)
+        self.assertEqual(sum(h.stats(1)['score'][:2]),e.points(session.table.state['board'],session.table.state['winner']))
         black=next(f for f in frames if f['side']==-1)
         args=black['board'],black['dice'],ai.MODEL
         self.assertIn('Past black',h.memory(*args))
         h.forget()
         self.assertFalse(h.memory(*args))
-        self.assertEqual(h.frames(table.game)[-1],table.state)
-        h.db.execute('UPDATE turns SET choice=-1 WHERE ply=1')
+        self.assertEqual(h.frames(session.table.game)[-1],session.table.state)
+        session.store.db.execute('UPDATE turns SET choice=-1 WHERE ply=1')
         with self.assertRaises(ValueError):
-            h.frames(table.game)
+            h.frames(session.table.game)
 
     def test_match_resume_and_next(self):
-        t=Table(self.root,lambda prompt,count:'A')
+        t=Session(self.root,lambda prompt,count:'A')
         for bad in (0,-1,2,True,2.5,'3'):
             with self.assertRaises(ValueError):
                 t.open('Test',True,bad)
         rng=random.Random(14)
-        with patch('engine.randbelow',side_effect=lambda n:rng.randrange(n)):
+        with patch('bitnet_backgammon_core.randbelow',side_effect=lambda n:rng.randrange(n)):
             t.open('Test',False,3)
             points={1:0,-1:0}
             for i in range(1,4):
                 for _ in range(500):
-                    if t.state['winner']:
+                    if t.table.state['winner']:
                         break
-                    t.play(0 if t.state['side']==1 else None,False)
-                winner=t.state['winner']
-                points[winner]+=e.points(t.state['board'],winner)
+                    t.table.play(0 if t.table.state['side']==1 else None,False)
+                winner=t.table.state['winner']
+                points[winner]+=e.points(t.table.state['board'],winner)
                 t.open('Test',True,7)
-                self.assertEqual(t.h.match(t.game),dict(number=i,length=3,white=points[1],
+                self.assertEqual(t.table.h.match(t.table.game),dict(number=i,length=3,white=points[1],
                                  black=points[-1],finished=i==3))
                 new=t.request(dict(action='new',version=t.version(),length=5,enabled=True))
                 self.assertEqual(new['match']['length'],3 if i<3 else 5)
                 self.assertEqual(bool(new['enabled']),i==3)
             self.assertEqual(new['match']['white']+new['match']['black'],0)
-        t.h.db.close()
+        t.close()
 
     def test_invalid_retries_and_input(self):
         prompts=[]
         def invalid(p,count):
             prompts.append(p)
             return 'ZZ'
-        t=Table(self.root,invalid)
-        with patch('engine.roll',return_value=(1,6)):
+        t=Session(self.root,invalid)
+        with patch('bitnet_backgammon_core.roll',return_value=(1,6)):
             t.open('Test',True)
-        self.addCleanup(t.h.db.close)
+        self.addCleanup(t.close)
         with self.assertRaises(ValueError):
-            t.play(0,False)
+            t.table.play(0,False)
         with self.assertRaises(ValueError):
-            t.play(None,False)
+            t.table.play(None,False)
         self.assertIn('Invalid reply',prompts[1])
-        self.assertEqual(t.h.stats(1)['invalid'],3)
-        self.assertEqual(t.ply,0)
-        self.assertEqual(t.state['board'],e.initial())
+        self.assertEqual(t.table.h.stats(1)['invalid'],3)
+        self.assertEqual(t.table.ply,0)
+        self.assertEqual(t.table.state['board'],e.initial())
 
     def test_isolation(self):
-        with self.assertRaises(ValueError):
-            history.database(self.root,'../Test')
-        t=Table(self.root,None)
-        with patch('engine.roll',return_value=(6,1)):
+        t=Session(self.root,None)
+        for name in ('../Test','CON','NUL','COM1'):
+            with self.assertRaises(ValueError):
+                t.open(name,False)
+        with patch('bitnet_backgammon_core.roll',return_value=(6,1)):
             t.open('One',True)
             for choice in (-1,None,True,1000):
                 with self.assertRaises(ValueError):
-                    t.play(choice,False)
-            t.play(0,False)
+                    t.table.play(choice,False)
+            t.table.play(0,False)
             t.open('Two',False)
-            self.assertEqual(t.ply,0)
+            self.assertEqual(t.table.ply,0)
             t.open('One',False)
-            self.assertEqual(t.ply,1)
-            self.assertEqual(t.game['enabled'],1)
-        t.h.db.close()
+            self.assertEqual(t.table.ply,1)
+            self.assertEqual(t.table.game['enabled'],1)
+        t.close()
 
 
 if __name__=='__main__':

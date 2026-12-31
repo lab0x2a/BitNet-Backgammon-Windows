@@ -6,7 +6,7 @@ Play backgammon against Microsoft BitNet b1.58 2B4T on your Windows CPU. The gam
 
 **Upgrading from an earlier version?** Quit the launcher and back up your player databases. Replace only **BitNet-Backgammon.exe** in the same folder. Keep your existing **weights.dat** and player profiles.
 
-## Download for Windows
+## Download for Windows · published v1.0.3
 
 [**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.0.3/BitNet-Backgammon.exe) · 15 MB
 
@@ -77,11 +77,12 @@ The game record shows mean milliseconds per move-selection call and invalid coun
 
 ## Implementation
 
-- `engine.py` generates legal paths in both orders and takes the maximum usable dice, with higher-die priority for a single play. Signed counts represent 24 points plus two bars. There is no positional evaluator.
+- Windows v1.1.0 uses [BitNet Backgammon Core v0.1.1](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.1.1) for rules, decisions, chat prompts, match scoring, experience, replay and SQLite. The unmodified standalone `bitnet_backgammon_core.py` includes its GPLv3 license. Packaging verifies SHA-256 `2ded9a8602fa9a85359ddaf35dcda987894e10852fce217fc16442cac3696686`. No separate installation, server or network access is needed for Core.
+- Core generates legal paths in both orders and takes the maximum usable dice, with higher-die priority for a single play. Signed counts represent 24 points plus two bars. There is no positional evaluator.
 - `inference.py` and `bridge.cpp` use bitnet.cpp CPU logits. The bridge supplies the missing Llama 3 pre-tokenizer metadata in memory and uses the [Microsoft tokenizer's User and Assistant roles and end-of-turn separator](https://huggingface.co/microsoft/bitnet-b1.58-2B-4T/blob/main/tokenizer_config.json). Text generation uses temperature, top-k, top-p and repetition penalties. Only move selection masks tokens to legal IDs.
 - Each decision presents up to 26 complete sequences at once. Larger sets are partitioned by legal step prefixes chosen by BitNet until a complete-turn menu fits. No branches are pruned by strength. Choice order follows generation order and letter bias is possible. Invalid replies get two corrective retries and then an explicit failure. A runtime error stops selection immediately. Retry preserves the roll. A forced pass is a rules action.
 - `native.ps1` patches the pinned fork's shared feed-forward graph in the build directory to use [Microsoft's squared ReLU activation](https://huggingface.co/microsoft/bitnet-b1.58-2B-4T/blob/main/config.json) for b1.58. It leaves the downloaded model unchanged. Rebuild the DLL before packaging.
-- `history.py` owns SQLite and replay. `game.py` coordinates turns. `app.py` serves `board.html` and starts the desktop launcher.
+- `game.py` validates player paths, routes browser actions to Core and checks turn versions. `app.py` serves `board.html`, starts the desktop launcher and serializes requests on one worker so each SQLite connection stays on its creating thread. Existing Windows profiles use the same model identifier and database format.
 
 ## Model and licensing
 

@@ -10,7 +10,8 @@ from pathlib import Path
 from queue import Queue
 
 import inference
-from game import Table
+from concurrent.futures import ThreadPoolExecutor
+from game import Session
 
 ROOT = Path(sys.executable if getattr(sys,'frozen',False) else __file__).resolve().parent
 ASSETS = Path(__file__).parent
@@ -46,8 +47,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<size<=4096:
                 raise ValueError('Invalid request')
             request = json.loads(self.rfile.read(size))
-            with self.server.lock:
-                result = self.server.table.request(request)
+            result = self.server.worker.submit(self.server.session.request,request).result()
         except Exception as exc:
             result = dict(error=str(exc))
         self.send_data(json.dumps(result).encode())
@@ -58,13 +58,18 @@ def serve(folder, notify):
         path = inference.weights(folder, notify)
         notify('Loading BitNet on CPU')
         native = inference.Native(path)
-        with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
-            server.lock = threading.Lock()
+        # Browser requests run on separate threads. Core and SQLite share one owner.
+        with ThreadPoolExecutor(max_workers=1) as worker, ThreadingHTTPServer(
+                ('127.0.0.1',0),Handler) as server:
+            server.worker = worker
             server.address = '127.0.0.1:'+str(server.server_port)
             server.key = '/'+secrets.token_urlsafe(24)
-            server.table = Table(folder,native)
-            notify('http://'+server.address+server.key)
-            server.serve_forever()
+            server.session = Session(folder,native)
+            try:
+                notify('http://'+server.address+server.key)
+                server.serve_forever()
+            finally:
+                worker.submit(server.session.close).result()
     except Exception as exc:
         notify('Startup failed · '+str(exc))
 
@@ -72,7 +77,7 @@ def serve(folder, notify):
 def desktop():
     import tkinter as tk
     root = tk.Tk()
-    root.title('BitNet Backgammon 1.0.3')
+    root.title('BitNet Backgammon 1.1.0')
     root.configure(bg='#102b29',padx=28,pady=26)
     status = tk.StringVar(value='Starting…')
     tk.Label(root,text='BitNet  /  Backgammon',font=('Georgia',21),bg='#102b29',fg='#fff2d6').pack()
