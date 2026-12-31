@@ -27,10 +27,11 @@ class Session:
             self.store.close()
             self.store = self.table = None
 
-    def open(self, name, enabled, length=1):
+    def open(self, name, enabled, length=1, match_mode='games'):
         store = SQLiteStore(profile_path(self.folder, name))
         try:
-            table = Table(store, self.generate, MODEL, enabled=enabled, length=length)
+            table = Table(store, self.generate, MODEL, enabled=enabled, length=length,
+                          match_mode=match_mode)
         except Exception:
             store.close()
             raise
@@ -43,11 +44,12 @@ class Session:
     def request(self, data):
         action = data['action']
         enabled = bool(data.get('enabled',True))
+        match_mode = data.get('match_mode','games')
         if action=='profiles':
             return dict(profiles=sorted(p.stem for p in self.folder.glob('*.db')
                                         if p.is_file() and not p.is_symlink()))
         if action=='open':
-            self.open(data['name'].strip(),enabled,data.get('length',1))
+            self.open(data['name'].strip(),enabled,data.get('length',1),match_mode)
         elif self.table is None or data.get('version')!=self.version():
             raise ValueError('Table changed. Reopen your profile.')
         elif action=='play':
@@ -57,7 +59,7 @@ class Session:
         elif action=='forget':
             self.table.forget()
         elif action=='new':
-            self.table.new(enabled=enabled,length=data.get('length',1))
+            self.table.new(enabled=enabled,length=data.get('length',1),match_mode=match_mode)
         elif action=='replay':
             return dict(frames=self.table.replay())
         else:

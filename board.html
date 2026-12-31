@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BitNet Backgammon 1.1.1</title>
+<title>BitNet Backgammon 1.1.2</title>
 <style>
 *{box-sizing:border-box}body{background:#0d2223;color:#f9efd9;margin:0;font:15px/1.45 "Segoe UI",sans-serif}
 main{max-width:1290px;margin:auto;padding:20px 3vw}header,.row,form{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -29,7 +29,9 @@ dialog::backdrop{background:#071819cc;backdrop-filter:blur(5px)}
 #board g[role] text{pointer-events:all}
 input[type=checkbox]{accent-color:#f4b174}
 #autoLabel{white-space:nowrap}#result{color:#f4b174}#matchForm{display:grid;gap:14px}
-#length,#newLength{width:100%;margin-top:5px}
+.match-settings{display:grid;grid-template-columns:minmax(0,2fr) minmax(80px,1fr);gap:10px}
+.match-settings select,.match-settings input{display:block;width:100%;margin-top:5px;color:#f9efd9}
+@media(max-width:400px){.match-settings{grid-template-columns:1fr}}
 .donate{display:inline-flex;align-items:center;gap:6px;color:#f4b174;text-decoration:none;border:1px solid #ac754c;border-radius:20px;padding:5px 13px;font-weight:600;font-size:14px}
 .donate:hover,.donate:focus-visible{background:#f4b174;color:#102b29}
 </style>
@@ -54,12 +56,18 @@ input[type=checkbox]{accent-color:#f4b174}
 </aside></div>
 <dialog id="welcome"><form id="login"><small>LOCAL PLAYER</small><h2>Take a seat</h2>
 <select id="profiles" aria-label="Saved players"></select><input id="player" placeholder="Player name" maxlength="32" required>
-<label>Games per match · odd numbers only<input id="length" type="number" min="1" step="2" value="3" required></label>
-<span class="sub">Saved matches keep their original length.</span>
+<div class="match-settings">
+<label>Match format<select id="matchMode"><option value="games">Games per match</option><option value="points">Points per match</option></select></label>
+<label>Target<input id="length" type="number" min="1" max="9007199254740991" step="1" value="3" required></label>
+</div>
+<span class="sub">Play a fixed number of games or race to a points target. Saved matches keep their format and target.</span>
 <label><input type="checkbox" id="enabled" checked> Use experience for new games</label>
 <button class="primary">Play or resume</button><div id="loginError"></div></form></dialog>
 <dialog id="newMatch"><form id="matchForm"><h2>New match</h2>
-<label>Games per match · odd numbers only<input id="newLength" type="number" min="1" step="2" value="3" required></label>
+<div class="match-settings">
+<label>Match format<select id="newMode"><option value="games">Games per match</option><option value="points">Points per match</option></select></label>
+<label>Target<input id="newLength" type="number" min="1" max="9007199254740991" step="1" value="3" required></label>
+</div>
 <label><input id="newEnabled" type="checkbox" checked> Use experience</label>
 <div class="row"><button class="primary">Start match</button><button type="button" id="cancelMatch">Cancel</button></div></form></dialog>
 </main>
@@ -99,7 +107,7 @@ async function login(){
 }
 $('profiles').onchange=()=>$('player').value=$('profiles').value
 $('welcome').oncancel=e=>{if(!state)e.preventDefault()}
-$('login').onsubmit=e=>{e.preventDefault();run('open',{name:$('player').value,enabled:$('enabled').checked,length:$('length').valueAsNumber})}
+$('login').onsubmit=e=>{e.preventDefault();run('open',{name:$('player').value,enabled:$('enabled').checked,match_mode:$('matchMode').value,length:$('length').valueAsNumber})}
 $('profile').onclick=login
 function pool(){return state.moves.map((m,i)=>[m,i]).filter(([m])=>prefix.every(([a,b],j)=>m[j][0]===a&&m[j][1]===b))}
 function completedTurn(){
@@ -234,7 +242,9 @@ function render(){
  $('play').disabled=!s.winner&&s.side===1&&!ready
  $('hint').textContent=frames?'Viewing history. Your live turn is unchanged.':s.winner||s.side===-1?'':pass?'No legal moves. Pass to BitNet.':ready?'Turn complete. Click Play turn to confirm.':source!==null?'Click anywhere on a highlighted destination, including its checkers. Click empty space between the rows to deselect.':prefix.length?'Select your next checker.':'Select a highlighted checker.'
  let [a,b,c,d]=state.score
- $('match').textContent='MATCH POINTS · GAME '+match.number+' OF '+match.length
+ $('match').textContent=match.mode==='points'
+  ?'FIRST TO '+match.length+(match.length===1?' POINT':' POINTS')+' · GAME '+match.number
+  :'MATCH POINTS · GAME '+match.number+' OF '+match.length
  $('score').textContent='You '+match.white+' – '+match.black+' BitNet'
  const result=match.white===match.black?'Match drawn':match.white>match.black?'You won the match':'BitNet won the match'
  $('result').textContent=state.winner?['','Single · 1 point','Gammon · 2 points','Backgammon · 3 points'][state.points]+(match.finished?' · '+result:''):''
@@ -257,6 +267,7 @@ $('board').oncontextmenu=e=>{
 function submitTurn(){
  if(!state.winner)return run('play',{choice:state.side===1?completedTurn():null,banter:$('banter').checked})
  if(!state.match.finished)return run('new')
+ $('newMode').value=state.match.mode
  $('newLength').value=state.match.length
  $('newEnabled').checked=state.enabled
  $('newMatch').showModal()
@@ -267,7 +278,7 @@ $('cancelMatch').onclick=()=>$('newMatch').close()
 $('matchForm').onsubmit=e=>{
  e.preventDefault()
  $('newMatch').close()
- run('new',{length:$('newLength').valueAsNumber,enabled:$('newEnabled').checked})
+ run('new',{match_mode:$('newMode').value,length:$('newLength').valueAsNumber,enabled:$('newEnabled').checked})
 }
 $('chat').onsubmit=e=>{
  e.preventDefault()

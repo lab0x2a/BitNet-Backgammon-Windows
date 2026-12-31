@@ -2,9 +2,9 @@ param([switch]$DistOnly)
 $ErrorActionPreference='Stop'
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    $coreHash='2ded9a8602fa9a85359ddaf35dcda987894e10852fce217fc16442cac3696686'
+    $coreHash='e31a28cda2cb2c8da09fa4d98cf2967a5c9b6334915c1762cb4071840dd847c2'
     if ((Get-FileHash -LiteralPath bitnet_backgammon_core.py -Algorithm SHA256).Hash -ne $coreHash) {
-        throw 'BitNet Backgammon Core v0.1.1 checksum mismatch'
+        throw 'BitNet Backgammon Core v0.1.2 checksum mismatch'
     }
     $python='.build\.venv\Scripts\python.exe'
     $files=@('.build/BitNet/LICENSE','.build/BitNet/3rdparty/llama.cpp/LICENSE',
@@ -13,8 +13,8 @@ try {
     '.build/.venv/Lib/site-packages/pyinstaller-*.dist-info/licenses/COPYING.txt')
     $files+='LICENSE'
     $(
-    'BitNet Backgammon Core v0.1.1 (GPLv3)'
-    'https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.1.1'
+    'BitNet Backgammon Core v0.1.2 (GPLv3)'
+    'https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.1.2'
     foreach($path in $files){
         $file=Get-Item $path
         if(!$file){throw "Missing $path"}

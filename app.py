@@ -77,7 +77,7 @@ def serve(folder, notify):
 def desktop():
     import tkinter as tk
     root = tk.Tk()
-    root.title('BitNet Backgammon 1.1.1')
+    root.title('BitNet Backgammon 1.1.2')
     root.configure(bg='#102b29',padx=28,pady=26)
     status = tk.StringVar(value='Starting…')
     tk.Label(root,text='BitNet  /  Backgammon',font=('Georgia',21),bg='#102b29',fg='#fff2d6').pack()

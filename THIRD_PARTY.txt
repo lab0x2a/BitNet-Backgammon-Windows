@@ -1,5 +1,5 @@
-BitNet Backgammon Core v0.1.1 (GPLv3)
-https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.1.1
+BitNet Backgammon Core v0.1.2 (GPLv3)
+https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.1.2
 ----- .build/BitNet/LICENSE -----
     MIT License
 

@@ -6,7 +6,7 @@ const fs = require('node:fs')
 const script = fs.readFileSync(__dirname+'/board.html','utf8').split('<script>')[1].split('</script>')[0]
 function table(moves){
   const elements = {}
-  const getElementById = id => elements[id] ??= {querySelector(){return this.button??={}},replaceChildren(){},append(){},close(){}}
+  const getElementById = id => elements[id] ??= {querySelector(){return this.button??={}},replaceChildren(){},append(){},close(){},showModal(){}}
   const board = [0,7,3,...Array(15).fill(0),-3,-3,-2,-1,-3,-1,-2,0]
   const snapshot = {board,side:1,dice:[2,6],ply:1,moves,messages:[],score:[0,0,0,0],match:{length:3,number:1,white:0,black:0},
     timeline:[{board,side:-1,dice:[1,2],play:'19/20 19/21'}]}
@@ -14,6 +14,26 @@ function table(moves){
   vm.runInContext(script.trim().replace(/login\(\)$/,'')+'\nstate=snapshot;render()',context)
   return {elements, run:code=>vm.runInContext(code,context)}
 }
+test('match dialogs and scoreboard distinguish a points target from a game count',()=>{
+  const {elements,run}=table([[]])
+  assert.equal(elements.match.textContent,'MATCH POINTS · GAME 1 OF 3')
+  run("let sent;run=(action,data)=>{sent={action,...data}};$('matchMode').value='points';$('length').valueAsNumber=4")
+  elements.login.onsubmit({preventDefault(){}})
+  assert.equal(run('sent.match_mode'),'points')
+  assert.equal(run('sent.length'),4)
+  run("Object.assign(state.match,{mode:'points',length:4,number:5});state.winner=1;render()")
+  assert.equal(elements.match.textContent,'FIRST TO 4 POINTS · GAME 5')
+  assert.equal(elements.play.textContent,'Next game')
+  run('state.match.finished=true;render();submitTurn()')
+  assert.equal(elements.newMode.value,'points')
+  assert.equal(elements.newLength.value,4)
+  elements.newMode.value='games'
+  elements.newLength.valueAsNumber=2
+  elements.matchForm.onsubmit({preventDefault(){}})
+  assert.equal(run('sent.match_mode'),'games')
+  assert.equal(run('sent.length'),2)
+})
+
 test('typing while thinking keeps the draft and blocks Send and Enter',async()=>{
   const {elements,run}=table([[]])
   const submit=()=>elements.chat.onsubmit({preventDefault(){}})

@@ -173,7 +173,7 @@ class Local(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Table changed'):
             request(dict(action='play',version=start['version']))
         with self.assertRaises(ValueError):
-            request(dict(action='open',name='Other',length=2))
+            request(dict(action='open',name='Other',length=0))
         version=current['version']
         reply=request(dict(action='chat',version=version,message='Hello'))
         self.assertEqual(reply['messages'][-1],['BitNet','Your move!'])
@@ -229,9 +229,36 @@ class Local(unittest.TestCase):
         with self.assertRaises(ValueError):
             h.frames(session.table.game)
 
+    def test_match_formats_through_session(self):
+        t=Session(self.root,lambda prompt,count:'A')
+        self.addCleanup(t.close)
+        request=t.request
+        with self.assertRaises(ValueError):
+            request(dict(action='open',name='Test',match_mode='invalid'))
+        rng=random.Random(92)
+        with patch('bitnet_backgammon_core.randbelow',side_effect=rng.randrange):
+            start=request(dict(action='open',name='Test',match_mode='points',length=1))
+            self.assertEqual(start['match']['mode'],'points')
+            for number in range(3):
+                for _ in range(500):
+                    if t.table.state['winner']:
+                        break
+                    t.table.play(0 if t.table.state['side']==1 else None)
+                self.assertTrue(t.table.state['winner'])
+                saved=request(dict(action='open',name='Test',match_mode='points',length=99))
+                match=saved['match']
+                self.assertEqual((match['mode'],match['length'],match['finished']),
+                                 [('points',1,True),('games',2,False),('games',2,True)][number])
+                next_game=request(dict(action='new',version=saved['version'],
+                                       match_mode='games' if number==0 else 'points',
+                                       length=2 if number==0 else 5))
+            self.assertEqual(next_game['match']['mode'],'points')
+            self.assertEqual(next_game['match']['length'],5)
+            self.assertEqual(next_game['match']['number'],1)
+
     def test_match_resume_and_next(self):
         t=Session(self.root,lambda prompt,count:'A')
-        for bad in (0,-1,2,True,2.5,'3'):
+        for bad in (0,-1,True,2.5,'3'):
             with self.assertRaises(ValueError):
                 t.open('Test',True,bad)
         rng=random.Random(14)
@@ -246,7 +273,7 @@ class Local(unittest.TestCase):
                 winner=t.table.state['winner']
                 points[winner]+=e.points(t.table.state['board'],winner)
                 t.open('Test',True,7)
-                self.assertEqual(t.table.h.match(t.table.game),dict(number=i,length=3,white=points[1],
+                self.assertEqual(t.table.h.match(t.table.game),dict(mode='games',number=i,length=3,white=points[1],
                                  black=points[-1],finished=i==3))
                 new=t.request(dict(action='new',version=t.version(),length=5,enabled=True))
                 self.assertEqual(new['match']['length'],3 if i<3 else 5)
