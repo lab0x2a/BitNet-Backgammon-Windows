@@ -2,13 +2,13 @@
 
 Play backgammon against Microsoft BitNet b1.58 2B4T on your Windows CPU. The game, opponent and table talk run locally. No account, cloud API, GPU or separate Python installation is required.
 
-**Windows v1.2.0** uses local game history to summarize past outcomes when experience is enabled. The optional trainer is excluded. The Windows app does not export training data or change model weights.
+**Windows v1.3.0** fixes move selection when more than 26 legal first steps are available. BitNet chooses the starting die first in those positions, so every legal sequence keeps its original ID. The optional trainer is excluded. The Windows app does not export training data or change model weights.
 
-The Windows executable includes [BitNet Backgammon Core v0.2.2](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.2.2). Choose a fixed number of games or race to a points target. The scoreboard shows the game count or the points each player still needs.
+The v1.3.0 build includes [BitNet Backgammon Core v0.2.3](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.2.3). Choose a fixed number of games or race to a points target. The scoreboard shows the game count or the points each player still needs.
 
 **Upgrading from an earlier version?** Quit the launcher and back up your player databases. Replace only **BitNet-Backgammon.exe** in the same folder. Keep your existing **weights.dat** and player profiles.
 
-## Download for Windows · v1.2.0
+## Download for Windows · latest public version v1.2.0
 
 [**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.2.0/BitNet-Backgammon.exe) · 15.4 MB
 
@@ -82,10 +82,10 @@ The game record shows mean milliseconds per move-selection call and invalid coun
 
 ## Implementation
 
-- Windows v1.2.0 uses [BitNet Backgammon Core v0.2.2](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.2.2) for rules, decisions, chat prompts, match scoring, experience, replay and SQLite. The unmodified standalone `bitnet_backgammon_core.py` includes its GPLv3 license. Packaging verifies SHA-256 `4a79ca2edee1cb653e419b53846bef8ab499be4cf5b6b11a13a0e8471bff5ffc`. No separate installation, server or network access is needed for Core.
+- Windows v1.3.0 uses [BitNet Backgammon Core v0.2.3](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.2.3) for rules, decisions, chat prompts, match scoring, experience, replay and SQLite. The unmodified standalone `bitnet_backgammon_core.py` includes its GPLv3 license. Packaging verifies SHA-256 `c9b7a946325b25d1442e3de3dea726b2e74bf487ff0eb9d32560bf24d3a1f444`. No separate installation, server or network access is needed for Core.
 - Core generates legal paths in both orders and takes the maximum usable dice, with higher-die priority for a single play. Signed counts represent 24 points plus two bars. There is no positional evaluator.
 - `inference.py` and `bridge.cpp` use bitnet.cpp CPU logits. The bridge supplies the missing Llama 3 pre-tokenizer metadata in memory and uses the [Microsoft tokenizer's User and Assistant roles and end-of-turn separator](https://huggingface.co/microsoft/bitnet-b1.58-2B-4T/blob/main/tokenizer_config.json). Text generation uses temperature, top-k, top-p and repetition penalties. Only move selection masks tokens to legal IDs.
-- Each decision presents up to 26 complete sequences at once. Larger sets are partitioned by legal step prefixes chosen by BitNet until a complete-turn menu fits. No branches are pruned by strength. Choice order follows generation order and letter bias is possible. Invalid replies get two corrective retries and then an explicit failure. A runtime error stops selection immediately. Retry preserves the roll. A forced pass is a rules action.
+- Each prompt offers at most 26 choices. For larger sets BitNet selects a legal step or, if there are too many distinct first steps, a starting die. Core narrows the remaining sequences until a complete-turn menu fits. The Windows regression test checks every ID in a position with 28 first steps and 367 legal turns, including ID 366 (15/17 17/18). No branches are pruned by strength. Choice order follows generation order and letter bias is possible. Invalid replies get two corrective retries and then an explicit failure. A runtime error stops selection immediately. Retry preserves the roll. A forced pass is a rules action.
 - `native.ps1` patches the pinned fork's shared feed-forward graph in the build directory to use [Microsoft's squared ReLU activation](https://huggingface.co/microsoft/bitnet-b1.58-2B-4T/blob/main/config.json) for b1.58. It leaves the downloaded model unchanged. Rebuild the DLL before packaging.
 - `game.py` validates player paths, routes browser actions to Core and checks turn versions. `app.py` serves `board.html`, starts the desktop launcher and serializes requests on one worker so each SQLite connection stays on its creating thread. Existing Windows profiles use the same model identifier and database format.
 
@@ -101,7 +101,7 @@ The game record shows mean milliseconds per move-selection call and invalid coun
 
 ## Code signing policy
 
-See the [Windows release and signing guide](SIGNING.md) for the automated checks, how to verify GitHub build provenance and how signed drafts are prepared. The published v1.2.0 executable is unsigned. The v1.2.1 pipeline test is a draft.
+See the [Windows release and signing guide](SIGNING.md) for the automated checks, how to verify GitHub build provenance and how signed drafts are prepared. The published v1.2.0 executable is unsigned. Unsigned pipeline drafts are for verification only.
 
 ## Build from source
 

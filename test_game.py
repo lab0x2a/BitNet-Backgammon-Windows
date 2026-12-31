@@ -20,6 +20,32 @@ def board(points):
     return tuple(points.get(i,0) for i in range(26))
 
 
+class MoveMenu(unittest.TestCase):
+    def test_all_original_ids_reachable_with_28_first_steps(self):
+        position = board({**dict.fromkeys(range(1,16), -1), 16:5, 20:5, 22:5})
+        dice = (1,2)
+        moves = e.legal(position, -1, dice)
+        self.assertEqual(len(moves), 367)
+        self.assertEqual(len({turn[0] for turn in moves}), 28)
+        self.assertEqual(moves[366], ((15,17,2),(17,18,1)))
+        # Respond using only the displayed menu. Never rely on Core's internal indices.
+        for original_id, turn in enumerate(moves):
+            with self.subTest(original_id=original_id):
+                labels = iter([f'Die {turn[0][2]}', e.notation(turn[:1]), e.notation(turn)])
+
+                def select(prompt, count):
+                    self.assertTrue(1 <= count <= 26)
+                    menu = prompt.split('Reply with its letter ID only.\n')[-1].splitlines()
+                    self.assertEqual(len(menu), count)
+                    self.assertEqual([row[:2] for row in menu], [chr(65+i)+' ' for i in range(count)])
+                    index = [row[2:] for row in menu].index(next(labels))
+                    return menu[index][0]
+
+                chosen = Player(select, lambda *args: None).choose(position, dice, moves, '')
+                self.assertEqual(chosen, original_id)
+                self.assertIsNone(next(labels, None))
+
+
 class Chat(unittest.TestCase):
     def reply(self, *answers):
         self.prompts = []
