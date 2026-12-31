@@ -99,6 +99,10 @@ The game record shows mean milliseconds per move-selection call and invalid coun
 
 [Weights release and MIT license](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/tag/weights-v1). Distribute as a release asset only. The executable's Licenses button opens THIRD_PARTY.txt. See [Microsoft BitNet](https://github.com/microsoft/BitNet/tree/0b341e582afbf9e1011f24744b554c96a3477eb5) and its pinned llama.cpp fork.
 
+## Code signing policy
+
+See the [Windows release and signing guide](SIGNING.md) for the automated checks, how to verify GitHub build provenance and how signed drafts are prepared. The published v1.2.0 executable is unsigned. The v1.2.1 pipeline test is a draft.
+
 ## Build from source
 
 Run in PowerShell 7 from the project directory with Git, uv and curl.exe available. Build tools require internet for initial setup.
