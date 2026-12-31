@@ -21,7 +21,21 @@ try {
         "----- $path -----"
         Get-Content -LiteralPath $file.FullName
     }) | Set-Content -Encoding utf8 THIRD_PARTY.txt
-    & $python -m PyInstaller -y --noconfirm --onefile --windowed --exclude-module bitnet_backgammon_trainer --name BitNet-Backgammon --add-binary '.build/out/runtime/opponent.dll;.' --add-data 'board.html;.' --add-data 'THIRD_PARTY.txt;.' app.py
+    $version = [regex]::Match((Get-Content app.py -Raw), "root\.title\('BitNet Backgammon (\d+\.\d+\.\d+)'\)").Groups[1].Value
+    if (!$version) { throw 'Missing product version' }
+    $numbers = $version.Replace('.', ',') + ',0'
+    @"
+VSVersionInfo(
+  ffi=FixedFileInfo(filevers=($numbers), prodvers=($numbers), mask=63, flags=0, OS=0x40004, fileType=1, subtype=0, date=(0,0)),
+  kids=[StringFileInfo([StringTable('040904B0', [
+    StringStruct('ProductName', 'BitNet Backgammon'),
+    StringStruct('ProductVersion', '$version'),
+    StringStruct('FileVersion', '$version'),
+    StringStruct('FileDescription', 'BitNet Backgammon for Windows'),
+    StringStruct('OriginalFilename', 'BitNet-Backgammon.exe')
+  ])]), VarFileInfo([VarStruct('Translation', [1033, 1200])])])
+"@ | Set-Content -Encoding utf8 .build/version-info.txt
+    & $python -m PyInstaller --version-file .build/version-info.txt -y --noconfirm --onefile --windowed --exclude-module bitnet_backgammon_trainer --name BitNet-Backgammon --add-binary '.build/out/runtime/opponent.dll;.' --add-data 'board.html;.' --add-data 'THIRD_PARTY.txt;.' app.py
     if ($LASTEXITCODE) {throw 'Packaging failed'}
     if (!$DistOnly) { Copy-Item dist/BitNet-Backgammon.exe . -Force }
 } finally {
