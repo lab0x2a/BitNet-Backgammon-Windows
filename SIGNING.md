@@ -2,6 +2,8 @@
 
 [Windows security and release](.github/workflows/windows.yml) runs automatically on pull requests and pushes to main. CodeQL checks the repository's Python, JavaScript, C++ and Actions code. Missing reports, failed scans, error-level findings and security severity of 7.0 or higher block the draft. PowerShell analyzer errors and failing Windows or board tests also block it. Review lower-severity alerts in the Security tab. These checks cover this repository, not every upstream binary. Dependabot monitors the Actions and Python build manifests.
 
+**v1.3.0 exception.** The maintainer authorized publication of the tested unsigned Windows build while [Azure setup](https://github.com/lab0x2a/BitNet-Backgammon-Windows/issues/3) is in progress. The release includes GitHub provenance and hashes. Use a new version for the first signed build. The standard workflow below applies to future releases.
+
 ## Test a release
 
 1. Set the same version in the launcher title in `app.py` and the page title in `board.html`. Push the reviewed changes to main.

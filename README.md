@@ -8,19 +8,21 @@ The v1.3.0 build includes [BitNet Backgammon Core v0.2.3](https://github.com/lab
 
 **Upgrading from an earlier version?** Quit the launcher and back up your player databases. Replace only **BitNet-Backgammon.exe** in the same folder. Keep your existing **weights.dat** and player profiles.
 
-## Download for Windows · latest public version v1.2.0
+## Download for Windows · latest public version v1.3.0
 
-[**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.2.0/BitNet-Backgammon.exe) · 15.4 MB
+**Unsigned Windows build.** Smart App Control blocked this release during local testing. Keep Windows protections enabled. If the app is blocked, wait for a [signed release](https://github.com/lab0x2a/BitNet-Backgammon-Windows/issues/3).
 
-[**Download weights.dat**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.2.0/weights.dat) · 1.19 GB
+[**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.3.0/BitNet-Backgammon.exe) · 15.4 MB
 
-[Version 1.2.0 release notes and license](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/tag/v1.2.0)
+[**Download weights.dat**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.3.0/weights.dat) · 1.19 GB
+
+[Version 1.3.0 release notes and license](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/tag/v1.3.0) · [SHA256SUMS.txt](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.3.0/SHA256SUMS.txt)
 
 **Requirements** — Windows 11 x64, an Intel or AMD CPU with AVX2, FMA, F16C and BMI2, at least 2 GB of free disk space and several GB of available RAM. The desktop table uses Microsoft Edge in app mode. You can also use a modern default browser.
 
 ## Install and launch
 
-1. Create a writable folder such as `%LOCALAPPDATA%\BitNet-Backgammon`. Save **BitNet-Backgammon.exe** there. The executable is portable and unsigned. Windows Smart App Control may block it.
+1. Create a writable folder such as `%LOCALAPPDATA%\BitNet-Backgammon`. Save **BitNet-Backgammon.exe** there. The executable is portable.
 2. **For automatic setup**, run the executable while online. It downloads the model once and checks its size and SHA-256. **For offline setup**, download both files above on a connected computer and copy them into the same folder on the computer where you want to play. Keep the filenames unchanged.
 3. Double-click **BitNet-Backgammon.exe** and leave the launcher open. Once the model loads, the game opens in its own window. If needed, select **Open in browser**. Use **Quit** in the launcher to close the local server.
 
@@ -39,7 +41,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath .\BitNet-Backgammon.exe, .\weights.d
 
 | File | SHA-256 |
 | --- | --- |
-| BitNet-Backgammon.exe | `dd47e11139b3a9e6d725d1a23bb37d0871ced66d4a88b06679ed660ce1ded9f9` |
+| BitNet-Backgammon.exe | `02b0f09c74a531c539d71d797b636a6f66c987fe217a1347f578350859cc56d6` |
 | weights.dat | `4221b252fdd5fd25e15847adfeb5ee88886506ba50b8a34548374492884c2162` |
 
 </details>
@@ -65,13 +67,13 @@ The winner earns points based on the losing side's position when the last checke
 | Gammon | 2 | None borne off, none on the bar or in the winner's home board |
 | Backgammon | 3 | None borne off and at least one on the bar or in the winner's home board |
 
-**Games per match** accepts even and odd game counts. Play every scheduled game. The higher total wins and equal points produce a draw. **Points per match** ends when either side reaches or exceeds the target. A gammon or backgammon counts in full, even if it takes the winner past the target. There is no doubling cube. Back up profiles before upgrading. Saved matches retain their format, target and scores when opened in v1.2.0. Use v1.1.2 or later for points matches because earlier versions interpret the target as a game count. The app replays finished games to calculate historical points and preserves pending rolls.
+**Games per match** accepts even and odd game counts. Play every scheduled game. The higher total wins and equal points produce a draw. **Points per match** ends when either side reaches or exceeds the target. A gammon or backgammon counts in full, even if it takes the winner past the target. There is no doubling cube. Back up profiles before upgrading. Saved matches retain their format, target and scores when opened in v1.3.0. Use v1.1.2 or later for points matches because earlier versions interpret the target as a game count. The app replays finished games to calculate historical points and preserves pending rolls.
 
 ## Experiments
 
 Experience mode is fixed for a match. The Windows scoreboard shows the current score and either the scheduled game count or the points target. In points matches it also shows how many points each side still needs. Experience totals remain in the local history. Replay validates each saved sequence and uses the original dice without inference.
 
-In v1.2.0, Core looks for completed games with the same model and dice. When experience is enabled, it summarizes outcomes for moves on identical boards or events on similar boards. It uses up to 32 nearby board and move groups. BitNet still selects the move independently. Both modes record results. Disabled games do not read experience. Reset excludes all games through the current game from future retrieval and keeps scores and history. The weights never change. Improvement is an experimental question.
+In v1.3.0, Core looks for completed games with the same model and dice. When experience is enabled, it summarizes outcomes for moves on identical boards or events on similar boards. It uses up to 32 nearby board and move groups. BitNet still selects the move independently. Both modes record results. Disabled games do not read experience. Reset excludes all games through the current game from future retrieval and keeps scores and history. The weights never change. Improvement is an experimental question.
 
 The game record shows mean milliseconds per move-selection call and invalid counts for this game. A turn can require several calls. SQLite tables:
 
@@ -101,7 +103,7 @@ The game record shows mean milliseconds per move-selection call and invalid coun
 
 ## Code signing policy
 
-See the [Windows release and signing guide](SIGNING.md) for the automated checks, how to verify GitHub build provenance and how signed drafts are prepared. The published v1.2.0 executable is unsigned. Unsigned pipeline drafts are for verification only.
+See the [Windows release and signing guide](SIGNING.md) for the automated checks, how to verify GitHub build provenance and how signed drafts are prepared. The published v1.3.0 executable is unsigned. Azure Artifact Signing setup is in progress.
 
 ## Build from source
 

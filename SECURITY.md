@@ -23,9 +23,9 @@ This policy covers the Windows launcher, local browser interface, bundled Core a
 
 ## Release integrity
 
-Use the [official Windows releases](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases) and compare each download with the SHA-256 checksum in the README for that release. If a checksum differs, stop before running the executable or loading the model. Include the download URL and the expected and observed hashes in your private report.
+Use the [official Windows releases](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases) and compare each download with the SHA-256 checksum in the release’s `SHA256SUMS.txt` or the matching README. If a checksum differs, stop before running the executable or loading the model. Include the download URL and the expected and observed hashes in your private report.
 
-The v1.2.0 executable is unsigned. A checksum helps identify a file but does not authenticate its publisher. Keep Windows security protections enabled.
+The v1.3.0 executable is unsigned. See [Azure signing progress](https://github.com/lab0x2a/BitNet-Backgammon-Windows/issues/3). A checksum helps identify a file but does not authenticate its publisher. Keep Windows security protections enabled.
 
 ## Other bugs
 
