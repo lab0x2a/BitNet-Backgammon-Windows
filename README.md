@@ -2,9 +2,9 @@
 
 Play backgammon against Microsoft BitNet b1.58 2B4T on your Windows CPU. The game, opponent and table talk run locally. No account, cloud API, GPU or separate Python installation is required.
 
-**Windows v1.3.0** fixes move selection when more than 26 legal first steps are available. BitNet chooses the starting die first in those positions, so every legal sequence keeps its original ID. The optional trainer is excluded. The Windows app does not export training data or change model weights.
+**Windows v1.3.1** updates the native build to CMake 4.5.2 and prepares the Windows executable for Azure Artifact Signing. The game rules, dice source and model weights are unchanged. For positions with more than 26 legal first steps, BitNet chooses the starting die first so every legal sequence remains selectable. The optional trainer is excluded. The Windows app does not export training data or change model weights.
 
-The v1.3.0 build includes [BitNet Backgammon Core v0.2.3](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.2.3). Choose a fixed number of games or race to a points target. The scoreboard shows the game count or the points each player still needs.
+The v1.3.1 build includes [BitNet Backgammon Core v0.2.4](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.2.4). Choose a fixed number of games or race to a points target. The scoreboard shows the game count or the points each player still needs.
 
 **Upgrading from an earlier version?** Quit the launcher and back up your player databases. Replace only **BitNet-Backgammon.exe** in the same folder. Keep your existing **weights.dat** and player profiles.
 
@@ -67,13 +67,13 @@ The winner earns points based on the losing side's position when the last checke
 | Gammon | 2 | None borne off, none on the bar or in the winner's home board |
 | Backgammon | 3 | None borne off and at least one on the bar or in the winner's home board |
 
-**Games per match** accepts even and odd game counts. Play every scheduled game. The higher total wins and equal points produce a draw. **Points per match** ends when either side reaches or exceeds the target. A gammon or backgammon counts in full, even if it takes the winner past the target. There is no doubling cube. Back up profiles before upgrading. Saved matches retain their format, target and scores when opened in v1.3.0. Use v1.1.2 or later for points matches because earlier versions interpret the target as a game count. The app replays finished games to calculate historical points and preserves pending rolls.
+**Games per match** accepts even and odd game counts. Play every scheduled game. The higher total wins and equal points produce a draw. **Points per match** ends when either side reaches or exceeds the target. A gammon or backgammon counts in full, even if it takes the winner past the target. There is no doubling cube. Back up profiles before upgrading. Saved matches retain their format, target and scores when opened in v1.3.1. Use v1.1.2 or later for points matches because earlier versions interpret the target as a game count. The app replays finished games to calculate historical points and preserves pending rolls.
 
 ## Experiments
 
 Experience mode is fixed for a match. The Windows scoreboard shows the current score and either the scheduled game count or the points target. In points matches it also shows how many points each side still needs. Experience totals remain in the local history. Replay validates each saved sequence and uses the original dice without inference.
 
-In v1.3.0, Core looks for completed games with the same model and dice. When experience is enabled, it summarizes outcomes for moves on identical boards or events on similar boards. It uses up to 32 nearby board and move groups. BitNet still selects the move independently. Both modes record results. Disabled games do not read experience. Reset excludes all games through the current game from future retrieval and keeps scores and history. The weights never change. Improvement is an experimental question.
+In v1.3.1, Core looks for completed games with the same model and dice. When experience is enabled, it summarizes outcomes for moves on identical boards or events on similar boards. It uses up to 32 nearby board and move groups. BitNet still selects the move independently. Both modes record results. Disabled games do not read experience. Reset excludes all games through the current game from future retrieval and keeps scores and history. The weights never change. Improvement is an experimental question.
 
 The game record shows mean milliseconds per move-selection call and invalid counts for this game. A turn can require several calls. SQLite tables:
 
@@ -84,7 +84,7 @@ The game record shows mean milliseconds per move-selection call and invalid coun
 
 ## Implementation
 
-- Windows v1.3.0 uses [BitNet Backgammon Core v0.2.3](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.2.3) for rules, decisions, chat prompts, match scoring, experience, replay and SQLite. The unmodified standalone `bitnet_backgammon_core.py` includes its GPLv3 license. Packaging verifies SHA-256 `c9b7a946325b25d1442e3de3dea726b2e74bf487ff0eb9d32560bf24d3a1f444`. No separate installation, server or network access is needed for Core.
+- Windows v1.3.1 uses [BitNet Backgammon Core v0.2.4](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.2.4) for rules, decisions, chat prompts, match scoring, experience, replay and SQLite. The unmodified standalone `bitnet_backgammon_core.py` includes its GPLv3 license. The release comes from [Core commit 0cb1cff](https://github.com/lab0x2a/BitNet-Backgammon-Core/commit/0cb1cffa5d5c0bfea6819decb6ced29d334768bb5e3ed48e48c189b3dd0941c1). Packaging verifies SHA-256 `2883fb02bd0e107154cdbcd52e82210c4183793d51db83193ecbb09d393197c4`. No separate installation, server or network access is needed for Core.
 - Core generates legal paths in both orders and takes the maximum usable dice, with higher-die priority for a single play. Signed counts represent 24 points plus two bars. There is no positional evaluator.
 - `inference.py` and `bridge.cpp` use bitnet.cpp CPU logits. The bridge supplies the missing Llama 3 pre-tokenizer metadata in memory and uses the [Microsoft tokenizer's User and Assistant roles and end-of-turn separator](https://huggingface.co/microsoft/bitnet-b1.58-2B-4T/blob/main/tokenizer_config.json). Text generation uses temperature, top-k, top-p and repetition penalties. Only move selection masks tokens to legal IDs.
 - Each prompt offers at most 26 choices. For larger sets BitNet selects a legal step or, if there are too many distinct first steps, a starting die. Core narrows the remaining sequences until a complete-turn menu fits. The Windows regression test checks every ID in a position with 28 first steps and 367 legal turns, including ID 366 (15/17 17/18). No branches are pruned by strength. Choice order follows generation order and letter bias is possible. Invalid replies get two corrective retries and then an explicit failure. A runtime error stops selection immediately. Retry preserves the roll. A forced pass is a rules action.
@@ -103,7 +103,7 @@ The game record shows mean milliseconds per move-selection call and invalid coun
 
 ## Code signing policy
 
-See the [Windows release and signing guide](SIGNING.md) for the automated checks, how to verify GitHub build provenance and how signed drafts are prepared. The published v1.3.0 executable is unsigned. Azure Artifact Signing setup is in progress.
+See the [Windows release and signing guide](SIGNING.md) for the automated checks, how to verify GitHub build provenance and how signed drafts are prepared. The published v1.3.0 executable is unsigned. The v1.3.1 release workflow requires a verified publisher and a trusted timestamp. Local builds are unsigned.
 
 ## Build from source
 
