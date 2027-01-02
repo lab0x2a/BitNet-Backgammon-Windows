@@ -25,7 +25,7 @@ This policy covers the Windows launcher, local browser interface, bundled Core a
 
 Use the [official Windows releases](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases) and compare each download with the SHA-256 checksum in the release’s `SHA256SUMS.txt` or the matching README. If a checksum differs, stop before running the executable or loading the model. Include the download URL and the expected and observed hashes in your private report.
 
-The v1.3.0 executable is unsigned. See [Azure signing progress](https://github.com/lab0x2a/BitNet-Backgammon-Windows/issues/3). A checksum helps identify a file but does not authenticate its publisher. Keep Windows security protections enabled.
+Starting with v1.3.1, check the official Windows executable for a valid Authenticode signature from **Lab 0x2A, LLC** and a trusted Microsoft timestamp. Follow the [verification instructions](README.md#install-and-launch). Earlier public releases are unsigned. If the signature is missing or invalid on v1.3.1 or later, stop and report it privately. Keep Windows security protections enabled.
 
 ## Other bugs
 

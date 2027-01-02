@@ -2,21 +2,21 @@
 
 Play backgammon against Microsoft BitNet b1.58 2B4T on your Windows CPU. The game, opponent and table talk run locally. No account, cloud API, GPU or separate Python installation is required.
 
-**Windows v1.3.1** updates the native build to CMake 4.5.2 and prepares the Windows executable for Azure Artifact Signing. The game rules, dice source and model weights are unchanged. For positions with more than 26 legal first steps, BitNet chooses the starting die first so every legal sequence remains selectable. The optional trainer is excluded. The Windows app does not export training data or change model weights.
+**Windows v1.3.1** is our first public Windows release signed by **Lab 0x2A, LLC**. It updates the native build to CMake 4.5.2. The game rules, dice source and model weights are unchanged. For positions with more than 26 legal first steps, BitNet chooses the starting die first so every legal sequence remains selectable. The optional trainer is excluded. The Windows app does not export training data or change model weights.
 
 The v1.3.1 build includes [BitNet Backgammon Core v0.2.4](https://github.com/lab0x2a/BitNet-Backgammon-Core/releases/tag/v0.2.4). Choose a fixed number of games or race to a points target. The scoreboard shows the game count or the points each player still needs.
 
 **Upgrading from an earlier version?** Quit the launcher and back up your player databases. Replace only **BitNet-Backgammon.exe** in the same folder. Keep your existing **weights.dat** and player profiles.
 
-## Download for Windows · latest public version v1.3.0
+## Download for Windows · latest public version v1.3.1
 
-**Unsigned Windows build.** Smart App Control blocked this release during local testing. Keep Windows protections enabled. If the app is blocked, wait for a [signed release](https://github.com/lab0x2a/BitNet-Backgammon-Windows/issues/3).
+**Verified publisher — Lab 0x2A, LLC.** The v1.3.1 executable is signed through Azure Artifact Signing and timestamped by Microsoft. To check it before running, right-click the downloaded EXE and open **Properties → Digital Signatures → Details**. Windows should report that the signature is valid.
 
-[**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.3.0/BitNet-Backgammon.exe) · 15.4 MB
+[**Download BitNet-Backgammon.exe**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.3.1/BitNet-Backgammon.exe) · 15.4 MB
 
-[**Download weights.dat**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.3.0/weights.dat) · 1.19 GB
+[**Download weights.dat**](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.3.1/weights.dat) · 1.19 GB
 
-[Version 1.3.0 release notes and license](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/tag/v1.3.0) · [SHA256SUMS.txt](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.3.0/SHA256SUMS.txt)
+[Version 1.3.1 release notes and license](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/tag/v1.3.1) · [SHA256SUMS.txt](https://github.com/lab0x2a/BitNet-Backgammon-Windows/releases/download/v1.3.1/SHA256SUMS.txt)
 
 **Requirements** — Windows 11 x64, an Intel or AMD CPU with AVX2, FMA, F16C and BMI2, at least 2 GB of free disk space and several GB of available RAM. The desktop table uses Microsoft Edge in app mode. You can also use a modern default browser.
 
@@ -31,17 +31,21 @@ With verified weights in place, the game works offline. The server listens only 
 The optional **Donate** button beside the title opens Bluevine in a new tab only when clicked.
 
 <details>
-<summary>Verify the downloads with PowerShell</summary>
+<summary>Verify the publisher, timestamp and downloads with PowerShell</summary>
 
-Open PowerShell in the game folder and run the following command. Compare both hashes with the values below.
+Open PowerShell in the game folder. Check for status `Valid`, publisher `Lab 0x2A, LLC` and a Microsoft timestamp authority. Compare both hashes with the values below. If any check fails, stop before launching and follow the [security policy](SECURITY.md).
 
 ```powershell
+$sig = Get-AuthenticodeSignature -LiteralPath .\BitNet-Backgammon.exe
+$sig.Status
+$sig.SignerCertificate.GetNameInfo("SimpleName", $false)
+$sig.TimeStamperCertificate.GetNameInfo("SimpleName", $false)
 Get-FileHash -Algorithm SHA256 -LiteralPath .\BitNet-Backgammon.exe, .\weights.dat | Format-List Path, Hash
 ```
 
 | File | SHA-256 |
 | --- | --- |
-| BitNet-Backgammon.exe | `02b0f09c74a531c539d71d797b636a6f66c987fe217a1347f578350859cc56d6` |
+| BitNet-Backgammon.exe | `7fdc1757c90fe651f8a7c203c312c41261023a3e5e86ebf63d0a313ecdb34094` |
 | weights.dat | `4221b252fdd5fd25e15847adfeb5ee88886506ba50b8a34548374492884c2162` |
 
 </details>
@@ -103,7 +107,7 @@ The game record shows mean milliseconds per move-selection call and invalid coun
 
 ## Code signing policy
 
-See the [Windows release and signing guide](SIGNING.md) for the automated checks, how to verify GitHub build provenance and how signed drafts are prepared. The published v1.3.0 executable is unsigned. The v1.3.1 release workflow requires a verified publisher and a trusted timestamp. Local builds are unsigned.
+See the [Windows release and signing guide](SIGNING.md) for the automated checks, how to verify GitHub build provenance and how signed drafts are prepared. The official v1.3.1 executable carries a Windows Authenticode signature from Lab 0x2A, LLC. Earlier public releases and standard local builds are unsigned.
 
 ## Build from source
 
