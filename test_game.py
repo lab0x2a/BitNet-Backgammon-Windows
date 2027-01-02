@@ -8,7 +8,7 @@ from pathlib import Path
 import random
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from bitnet_backgammon_core import engine as e, Player
 import app
@@ -46,6 +46,58 @@ class MoveMenu(unittest.TestCase):
                 self.assertIsNone(next(labels, None))
 
 
+class TableTalk(unittest.TestCase):
+    def test_windows_messages_after_both_sides_move(self):
+        from smoke import table_talk
+        cases = [
+            (['You: Nice try, but I will be back!'] * 4, [], []),
+            (['My turn!\nHuman (White): No!'] * 4, [], []),
+            (['PASS', '[silent]'], [], []),
+            (['BitNet (Black) 0, Human (White) 1'] * 4, [], []),
+            (['I rolled 4 and 5.'] * 4, [], []),
+            (['You rolled well!', 'You gave me quite a race.'],
+             [['BitNet', 'You rolled well!']], [['BitNet', 'You gave me quite a race.']]),
+            (['White: I won!', 'You nearly had me.', 'You: I did!', 'I am still here.'],
+             [['BitNet', 'You nearly had me.']], [['BitNet', 'I am still here.']]),
+        ]
+        for side in (1, -1):
+            for answers, taunts, direct in cases:
+                with self.subTest(side=side, answers=answers), tempfile.TemporaryDirectory() as tmp:
+                    lines = iter(answers)
+                    def generate(prompt, count):
+                        return 'A' if count else next(lines)
+                    self.assertEqual(table_talk(Path(tmp), generate, side), (taunts, direct))
+                    self.assertIsNone(next(lines, None))
+
+
+    def test_factual_replies_use_live_windows_state(self):
+        from smoke import table_talk
+        for side, actor, other, black, white in [
+            (1, 'You', 'I', 9, 3), (-1, 'I', 'You', 7, 5)
+        ]:
+            for question, wrong, right in [
+                ('Last roll?', f'{other} rolled 2 and 3.', f'{actor} rolled 2 and 3.'),
+                ('Score?', 'I have 1 point and you have 0.', 'I have 0 points and you have 1.'),
+                ('Checkers left?', f'I have {white} checkers left and you have {black}.',
+                 f'I have {black} checkers left and you have {white}.'),
+                ('Whose turn?', f'{actor} move next.', f'{other} move next.'),
+            ]:
+                with self.subTest(side=side, question=question), tempfile.TemporaryDirectory() as tmp:
+                    lines = iter(['BitNet (Black) rolled 4 and 5.', 'PASS', wrong, right])
+                    def generate(prompt, count):
+                        return 'A' if count else next(lines)
+                    self.assertEqual(table_talk(Path(tmp), generate, side, question),
+                                     ([], [['BitNet', right]]))
+                    self.assertIsNone(next(lines, None))
+
+    def test_unverified_score_stays_unanswered(self):
+        from smoke import table_talk
+        with tempfile.TemporaryDirectory() as tmp:
+            def generate(prompt, count):
+                return 'I have 9 points and you have 6.'
+            self.assertEqual(table_talk(Path(tmp), generate, 1, 'Score?'), ([], []))
+
+
 class Chat(unittest.TestCase):
     def reply(self, *answers):
         self.prompts = []
@@ -74,6 +126,48 @@ class Chat(unittest.TestCase):
             raise RuntimeError('decode failed')
         with self.assertRaisesRegex(RuntimeError,'decode failed'):
             Player(broken,lambda *args:None).chat(e.initial(),'','Hello')
+
+
+class DiceTransitions(unittest.TestCase):
+    def test_only_accepted_rolls_reach_windows_and_replay(self):
+        # Each attempt uses a different discard count. All private pairs are 5-6.
+        # The opening 3-3 must trigger a complete retry. Both later 4-4s count.
+        accepted = [[6, 1], [4, 4], [4, 4], [1, 3], [2, 5]]
+        draws = []
+        for count, (a, b) in enumerate([[3, 3]] + accepted, start=1):
+            draws.extend([count-1] + [4, 5]*count + [a-1, b-1])
+
+        prompts = []
+        def choose(prompt, count):
+            prompts.append(prompt)
+            return 'A'
+
+        with tempfile.TemporaryDirectory() as tmp:
+            session = Session(Path(tmp), choose)
+            try:
+                with patch.object(e, 'randbelow', side_effect=draws) as source:
+                    state = session.request(dict(action='open', name='Dice'))
+                    for ply, pair in enumerate(accepted):
+                        self.assertEqual(state['dice'], pair)
+                        self.assertEqual(state['side'], 1 if ply % 2 == 0 else -1)
+                        self.assertEqual([t['dice'] for t in state['timeline']], accepted[:ply])
+                        if ply < len(accepted)-1:
+                            state = session.request(dict(action='play', version=state['version'],
+                                                         choice=0 if state['side']==1 else None))
+                    self.assertEqual(source.call_args_list, [call(6)] * len(draws))
+                self.assertTrue(prompts)
+                self.assertTrue(all('Roll [5, 6]' not in p for p in prompts))
+                rows = session.store.db.execute('SELECT dice,next_roll FROM turns ORDER BY ply')
+                self.assertEqual([(json.loads(d), json.loads(n)) for d,n in rows],
+                                 list(zip(accepted, accepted[1:])))
+                session.close()
+                with patch.object(e, 'randbelow', side_effect=AssertionError('Unexpected reroll')):
+                    saved = session.request(dict(action='open', name='Dice'))
+                    replay = session.request(dict(action='replay', version=saved['version']))
+                    self.assertEqual(saved['dice'], accepted[-1])
+                    self.assertEqual([f['dice'] for f in replay['frames']], accepted)
+            finally:
+                session.close()
 
 
 class Rules(unittest.TestCase):
@@ -108,8 +202,10 @@ class Rules(unittest.TestCase):
             e.points(e.initial(),1)
 
     def test_opening_ties(self):
-        with patch('bitnet_backgammon_core.randbelow', side_effect=[2,2,0,5]):
+        draws = [0, 4, 1, 2, 2, 5] + [3, 1]*6 + [0, 5]
+        with patch.object(e, 'randbelow', side_effect=draws) as source:
             self.assertEqual(e.roll(True),(1,6))
+            self.assertEqual(source.call_args_list, [call(6)] * len(draws))
 
     def test_opening_counts(self):
         self.assertEqual(len({e.advance(e.initial(),1,m) for m in e.legal(e.initial(),1,(3,1))}),16)
@@ -188,7 +284,7 @@ class Local(unittest.TestCase):
             self.assertIsNone(server.session.store)
 
     def test_browser_contract(self):
-        session=Session(self.root,lambda prompt,count:'A' if count else 'Your move!')
+        session=Session(self.root,lambda prompt,count:'A' if count else 'Game on!')
         self.addCleanup(session.close)
         request=session.request
         with patch('bitnet_backgammon_core.roll',return_value=(6,1)):
@@ -202,7 +298,7 @@ class Local(unittest.TestCase):
             request(dict(action='open',name='Other',length=0))
         version=current['version']
         reply=request(dict(action='chat',version=version,message='Hello'))
-        self.assertEqual(reply['messages'][-1],['BitNet','Your move!'])
+        self.assertEqual(reply['messages'][-1],['BitNet','Game on!'])
         replay=request(dict(action='replay',version=version))
         self.assertEqual(replay['frames'][-1]['board'],current['board'])
         self.assertEqual(request(dict(action='forget',version=version))['ply'],1)

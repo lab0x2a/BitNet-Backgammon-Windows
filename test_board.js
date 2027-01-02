@@ -34,6 +34,17 @@ test('match dialogs and scoreboard distinguish a points target from a game count
   assert.equal(run('sent.length'),2)
 })
 
+test('Table talk renders the original human text, one BitNet voice and silence',()=>{
+  const {elements,run}=table([[]])
+  const lines=[]
+  elements.messages.replaceChildren=()=>{lines.length=0}
+  elements.messages.append=p=>lines.push(p.textContent)
+  run("document.createElement=()=>({});state.messages=[['You','You: Who just bore off two checkers?']];render()")
+  assert.deepEqual(lines,['You · You: Who just bore off two checkers?'])
+  run("state.messages.push(['BitNet','You rolled well!']);render()")
+  assert.deepEqual(lines,['You · You: Who just bore off two checkers?','BitNet · You rolled well!'])
+})
+
 test('same score distinguishes fixed games from points still needed',()=>{
   const {elements,run}=table([[]])
   run("Object.assign(state.match,{mode:'games',number:2,white:5,black:0,finished:false});render()")
